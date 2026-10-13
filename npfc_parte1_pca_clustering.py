@@ -86,6 +86,10 @@
 #
 # Se sigue la metodología **KISS** (*Keep It Simple*): el código usa las mismas listas de variables y el mismo estilo del EDA,
 # con pasos cortos y comentados para que cualquier integrante pueda explicarlo.
+#
+# **Nota sobre los resultados:** las interpretaciones escritas en las celdas de texto ("corrida con los datos reales")
+# vienen de ejecutar este mismo código en Colab con `NPFC_subset_20_subjects.csv`. Todos los modelos usan
+# `random_state=123`, así que al volver a ejecutarlo se obtienen los mismos números.
 
 # %% [markdown]
 # ## 0. Preparar Google Colab
@@ -400,9 +404,13 @@ plt.legend()
 plt.show()
 
 # %% [markdown]
-# **Justificación:** se conservan los componentes necesarios para llegar al 70% de la varianza. Después de ese punto
-# cada componente extra aporta poca información (las barras se hacen pequeñas), así que agregarlo complica el modelo
-# sin ganar mucho. Si el criterio de Kaiser da un número parecido, la elección es más confiable.
+# **Resultado y justificación (corrida con los datos reales):**
+# - Se necesitan **5 componentes** para pasar el 70%: explican **73.3%** de la varianza
+#   (PC1 = 27.6%, PC2 = 15.9%, PC3 = 11.8%, PC4 = 10.4% y PC5 = 7.7%).
+# - Del componente 6 en adelante cada uno aporta menos de 6% y las barras se aplanan, así que agregarlos complica el
+#   modelo sin ganar mucha información.
+# - El criterio de Kaiser sugiere 6 componentes, muy cerca de los 5 elegidos, lo que apoya la elección.
+# - Pasamos de **20 variables a 5 componentes**, conservando casi tres cuartas partes de la información.
 
 # %% [markdown]
 # ### 6.2 Aplicar PCA para reducir la dimensionalidad
@@ -512,18 +520,33 @@ plt.title("Matriz de correlación de las 20 variables de EEG (normalizadas por p
 plt.show()
 
 # %% [markdown]
-# **Interpretación:**
-# - **Más correlacionados:** las bandas vecinas del **mismo electrodo** (por ejemplo Delta–Theta o Theta–Alpha
-#   en AF7, y Beta–Gamma en un mismo electrodo). En el biplot sus flechas apuntan casi al mismo lado. Esto
-#   confirma lo que vimos en la multicolinealidad del EDA: hay mucha información repetida entre las 20 variables
-#   y por eso tiene sentido reducirlas con PCA.
-# - **Más diferentes:** las variables de electrodos distintos (frontales AF7/AF8 vs. temporales TP9/TP10) y las
-#   ondas lentas (Delta/Theta) contra las rápidas (Gamma) de un mismo electrodo. Sus correlaciones son cercanas a 0
-#   o negativas, y en el biplot sus flechas forman ángulos grandes.
-# - Cada componente principal resume un **grupo de electrodos o de bandas** (ver la lista de las 5 variables que más
-#   pesan en cada PC). Los valores exactos están en las tablas de arriba.
-# - La columna **r segun PCA** es la correlación que se conserva con los componentes elegidos. Si es parecida a `r`,
-#   el PCA representa bien ese par; si es mucho menor, parte de esa relación quedó en los componentes descartados.
+# **Interpretación (corrida con los datos reales):**
+#
+# **¿Qué representa cada componente?** (según las variables que más pesan)
+#
+# | Componente | Varianza | Variables que más pesan | Qué representa |
+# |---|---|---|---|
+# | PC1 | 27.6% | Delta y Theta TP9, Theta TP10, Beta TP10, Delta TP10 (cargas ≈ +0.30) | Potencia general de los electrodos **temporales** (TP9/TP10) |
+# | PC2 | 15.9% | Theta, Alpha, Delta y Beta AF7 (+0.35 a +0.44) | Potencia del electrodo **frontal izquierdo AF7** |
+# | PC3 | 11.8% | Gamma en los 4 electrodos (+0.27 a +0.39) contra Delta AF8 (−0.25) | **Ondas rápidas (Gamma)** contra ondas lentas |
+# | PC4 | 10.4% | Theta, Alpha y Beta AF8 (+0.38 a +0.46) | Potencia del electrodo **frontal derecho AF8** |
+# | PC5 | 7.7% | Gamma TP9 y Delta AF8 (+) contra Alpha TP10 y Gamma AF8 (−) | Contraste mixto entre electrodos (poco interpretable) |
+#
+# **¿Cuáles pares de variables están más correlacionados?** Los pares más fuertes son siempre **bandas vecinas del
+# mismo electrodo**: Delta–Theta AF7 (r = 0.89), Theta–Alpha AF7 (0.84), Beta–Gamma AF7 (0.80), Beta–Gamma AF8 (0.79),
+# Theta–Alpha AF8 (0.79), Delta–Theta TP9 (0.78), Delta–Theta TP10 (0.77) y Beta–Gamma TP10 (0.77). Las ondas lentas
+# (Delta, Theta y Alpha) se mueven juntas y las rápidas (Beta y Gamma) también. Con 5 componentes el PCA conserva
+# bien estas relaciones (r según PCA entre 0.65 y 0.84) y en el biplot sus flechas apuntan casi al mismo lado.
+# Esta redundancia es justamente lo que permite reducir 20 variables a 5 componentes.
+#
+# **¿Cuáles son los más diferentes?** No hay relaciones inversas fuertes. El par más opuesto es **Delta AF8 – Gamma AF8
+# (r = −0.11)**: ondas lentas contra ondas rápidas en el mismo electrodo, que es el mismo contraste que resume PC3. Los
+# siguientes pares tienen correlaciones prácticamente nulas (−0.03 a −0.05), como Alpha TP10 – Gamma AF7,
+# Theta AF8 – Gamma AF7 o Alpha AF7 – Gamma TP10: son variables de **electrodos distintos y bandas distintas**, que
+# aportan información independiente. En el biplot sus flechas forman ángulos cercanos a 90°.
+#
+# **Por tipo de tarea:** en el biplot y en la vista 3D los puntos de autoevaluación, foco y emociones están mezclados;
+# los componentes no separan las tareas.
 
 # %% [markdown]
 # ## 7. Número óptimo de clusters
@@ -577,10 +600,13 @@ plt.tight_layout()
 plt.show()
 
 # %% [markdown]
-# **Justificación de k:** se elige el k donde la curva de WCSS "se dobla": antes de ese punto, cada cluster nuevo
-# reduce mucho la inercia y después la reducción es pequeña (columna *Reduccion WCSS*). El Silhouette se usa como apoyo:
-# valores cercanos a 0 indican grupos que se traslapan y cercanos a 1, grupos bien separados. Si el Silhouette del k
-# elegido no está muy por debajo del de otros valores, el codo es una buena elección.
+# **Justificación de k = 3 (corrida con los datos reales):**
+# - La WCSS baja **25.1%** al pasar de 1 a 2 clusters, **11.8%** de 2 a 3 y a partir de ahí menos de 10% por cada
+#   cluster extra (9.7%, 8.6%, 7.8%...). La curva se dobla en **k = 3**, que es también el punto más alejado de la recta.
+# - El Silhouette es bajo para todos los k (entre 0.16 y 0.23): los datos no tienen grupos muy separados.
+#   k = 2 tiene el Silhouette más alto (0.227) pero solo separaría "potencia alta" de "potencia baja" (es lo que encuentra
+#   el jerárquico); k = 3 (0.187) mantiene un Silhouette parecido y además distingue **dónde** está la potencia
+#   (temporales vs. frontales), lo que da grupos más útiles para interpretar. Con k ≥ 4 el Silhouette sigue bajando.
 
 # %% [markdown]
 # ### 7.2 Clustering jerárquico: matriz de similitud y número de grupos (t)
@@ -693,14 +719,28 @@ print()
 print("Selección ->", modelo_h, "| t óptimo =", t_optimo, "| Silhouette =", round(mejor["Silhouette"], 3))
 
 # %% [markdown]
-# **Selección de la distancia y justificación de t:**
-# - Si el ARI es alto, euclidiana y Manhattan forman los mismos grupos (resultados consistentes); si es bajo, la
-#   métrica cambia los grupos y hay que elegir una.
-# - Se elige la combinación con **mayor Silhouette** siempre que **ningún grupo tenga menos del 5% de los datos**.
-#   Esto evita elegir particiones donde un "grupo" son 2 o 3 datos atípicos, que suben el Silhouette pero no
-#   describen nada.
-# - El t elegido también se ve en el dendrograma (sección 9): es donde está el **salto más grande** en la
-#   altura de las uniones, y en la matriz de similitud como bloques sobre la diagonal.
+# **Resultados (corrida con los datos reales):**
+#
+# **Matriz de similitud.** Con distancia euclidiana se ven **dos bloques grandes** sobre la diagonal (uno arriba a la
+# izquierda y otro abajo a la derecha), con sub-bloques más pequeños dentro. Con Manhattan los bloques son más pequeños
+# y fragmentados, sin una división principal tan clara.
+#
+# **¿Los resultados son consistentes entre euclidiana y Manhattan? No.**
+# - Con t = 2 los grupos prácticamente no coinciden: ARI = −0.01 con enlace promedio y 0.08 con enlace completo.
+# - Al aumentar t el acuerdo sube, pero solo a un nivel moderado (ARI entre 0.28 y 0.50 para t de 4 a 8).
+# - Con enlace promedio ambas distancias aíslan unos cuantos datos atípicos: el Silhouette sale alto (0.33 Manhattan,
+#   0.23 euclidiana con t = 2) porque el "grupo" chico tiene solo 2 a 4 datos, no porque haya dos grupos reales.
+#
+# **Distancia seleccionada: euclidiana con enlace completo.** Entre las particiones donde todos los grupos tienen al
+# menos 5% de los datos (20 o más), es la de mayor Silhouette (**0.197 con t = 2**, grupos de 221 y 197). Ward-euclidiana
+# da un resultado casi igual (0.189), lo que refuerza la elección. La mejor opción con Manhattan solo llega a 0.119 (t = 6).
+# Además, la euclidiana es la misma distancia que usa k-means, así que los dos modelos son comparables.
+#
+# **Justificación de t = 2:**
+# - Es el mayor Silhouette entre las particiones válidas y coincide con los **dos bloques grandes** de la matriz de similitud.
+# - En el dendrograma la última unión (altura 13.75) junta dos ramas grandes y balanceadas (221 y 197 datos).
+# - El salto más grande de altura (de 12.59 a 10.69) sugeriría t = 4, pero con t = 4 aparece un grupo de solo 12 datos y
+#   el Silhouette baja a 0.129, así que no se eligió.
 
 # %% [markdown]
 # ## 8. Clustering con k-means (modelado)
@@ -784,6 +824,12 @@ print(resumen_sil.round(3))
 # **Cómo se lee:** como regla general, un Silhouette promedio mayor a 0.5 indica grupos bien separados, entre 0.25 y 0.5
 # una estructura razonable y menor a 0.25 una estructura débil (los grupos se traslapan). Un cluster con muchos datos
 # negativos es un grupo mal definido.
+#
+# **Análisis del Silhouette (corrida con los datos reales):** el promedio es **0.187**, una estructura **débil**: los
+# grupos existen pero se tocan en las fronteras, como se ve en la gráfica PC1 vs. PC2.
+# - Cluster 2 (n = 162): Silhouette 0.239 y 0% de datos negativos, es el grupo **mejor definido**.
+# - Cluster 3 (n = 137): 0.192 y 0.7% negativos, bien definido.
+# - Cluster 1 (n = 119): 0.110 y 10.9% negativos, el **más débil**; parte de sus datos están en la frontera con los otros dos.
 
 # %% [markdown]
 # ### 8.2 Interpretación de los k grupos
@@ -838,14 +884,22 @@ def describir_grupos(columna):
 describir_grupos("cluster_km")
 
 # %% [markdown]
-# **Cómo se describen los k grupos:**
-# - Cada grupo se nombra por el **patrón de potencia** que lo distingue (qué bandas y qué electrodos están por
-#   encima o por debajo del promedio de cada persona). Por ejemplo: "potencia alta en temporales TP9/TP10",
-#   "frontal izquierdo AF7 bajo", "ondas rápidas Beta/Gamma altas" o "potencia general baja".
-# - Si cada grupo tiene datos de casi todos los participantes y de los tres tipos de tarea, los grupos son
-#   **estados dentro de cada persona** y no "tipos de persona" (porque el EEG está normalizado por participante).
-# - Se revisa si algún grupo tiene más foco o valencia, o más participantes que durmieron menos de 6 h, para
-#   conectar con la hipótesis del sueño.
+# **Interpretación de los 3 grupos k-means (corrida con los datos reales):**
+#
+# | Cluster | n | Patrón de EEG (z-score por participante) | Autorreporte | Sueño < 6 h | Nombre |
+# |---|---|---|---|---|---|
+# | **1** | 119 | Ondas rápidas **Beta/Gamma altas en temporales** (TP10 y TP9 ≈ +0.45) y ondas lentas **bajas en AF7** (≈ −0.25) | Foco 3.78 · valencia 3.72 | 32.8% | Activación temporal rápida |
+# | **2** | 162 | **Todo por debajo** del promedio personal (bandas −0.17 a −0.26), sobre todo Alpha y Theta temporales (≈ −0.32) | Foco **3.58** · valencia **3.54** (los más bajos) | 27.2% | Baja activación |
+# | **3** | 137 | **Frontales altos**: AF7 (+0.51) y AF8 (+0.43), sobre todo Theta, Delta y Beta AF7 (+0.53 a +0.59) | Foco **3.88** · valencia **3.91** (los más altos) | 35.8% | Activación frontal |
+#
+# - Los tres clusters incluyen a los **19 participantes** y a los tres tipos de tarea en proporciones casi iguales
+#   (autoevaluación 44-47%, foco 30-34% y emociones 21-24%). Por eso los grupos son **estados de actividad cerebral dentro
+#   de cada persona**, no tipos de personas ni tipos de tarea.
+# - El momento de **mayor activación frontal** (cluster 3) coincide con el **mayor foco y agrado** autorreportados, y el de
+#   **baja activación** (cluster 2) con el menor foco y agrado. Las diferencias son pequeñas (0.3 puntos en una escala de 1 a 5).
+# - **Sueño:** el porcentaje de casos de menos de 6 h va de 27.2% a 35.8%, alrededor del 31.6% de toda la base. Ningún
+#   cluster concentra a quienes durmieron poco; incluso el de más foco tiene ligeramente más casos de menos de 6 h,
+#   lo contrario de lo que esperaba H1.
 
 # %% [markdown]
 # ## 9. Clustering jerárquico (modelado)
@@ -946,9 +1000,22 @@ print("Acuerdo k-means vs jerárquico (ARI):", round(adjusted_rand_score(datos_p
 pd.crosstab(datos_pre["cluster_km"], datos_pre["cluster_h"], rownames=["k-means"], colnames=["jerárquico"])
 
 # %% [markdown]
-# **Cómo se describen los t grupos:** igual que en k-means, cada grupo se describe por su patrón de potencia EEG,
-# su autorreporte, el tipo de tarea y el grupo de sueño. Si un grupo jerárquico junta dos clusters de k-means, el
-# jerárquico está viendo la misma estructura pero a un nivel más general.
+# **Interpretación de los 2 grupos jerárquicos (corrida con los datos reales, euclidiana · enlace completo):**
+#
+# | Grupo | n | Silhouette | Patrón de EEG (z-score por participante) | Autorreporte | Sueño < 6 h | Nombre |
+# |---|---|---|---|---|---|---|
+# | **1** | 221 | 0.219 (9.0% negativos) | **Todo por debajo** del promedio personal (bandas −0.10 a −0.19), sobre todo Alpha (−0.22 a −0.25) | Foco 3.70 · valencia 3.64 | 28.1% | Baja activación |
+# | **2** | 197 | 0.172 (14.2% negativos) | **Todo por encima** del promedio personal (bandas +0.18 a +0.33), sobre todo TP9 (Beta, Gamma y Delta ≈ +0.37) | Foco 3.78 · valencia 3.79 | 35.5% | Alta activación |
+#
+# - El Silhouette promedio es **0.197**: estructura débil, igual que en k-means.
+# - El jerárquico divide los datos por el **nivel general de potencia EEG** (momentos de mucha o poca actividad para cada
+#   persona). Los dos grupos incluyen a los 19 participantes y los tres tipos de tarea en proporciones parecidas.
+# - **Comparación con k-means (ARI = 0.32, acuerdo moderado):** el cluster 2 de k-means (baja activación) cae casi completo
+#   en el grupo 1 (153 de 162) y el cluster 3 (activación frontal) cae sobre todo en el grupo 2 (105 de 137). El cluster 1
+#   (temporal rápido) se reparte, aunque la mayoría va al grupo 2 (83 de 119). Es decir, k-means separa en dos el estado de
+#   "alta activación" (temporal vs. frontal) y el jerárquico lo deja junto: ven la misma estructura a distinto nivel de detalle.
+# - **Sueño:** el grupo de alta activación tiene 35.5% de casos de menos de 6 h y el de baja 28.1%. La diferencia es pequeña
+#   y va en la misma dirección que en k-means, no en la que plantea H1.
 
 # %% [markdown]
 # ## 10. Resultados y análisis
@@ -982,20 +1049,29 @@ print("% de casos de menos de 6 h por cluster k-means:")
 print((pd.crosstab(datos_pre["cluster_km"], datos_pre["Grupo"], normalize="index")["menos de 6 h"] * 100).round(1).to_string())
 
 # %% [markdown]
-# ### Conclusiones
-# 1. **Calidad de los datos:** se eliminó la fila duplicada, se imputaron los nulos de Empatica (interpolación por
-#    participante) y la edad faltante (mediana), y se eliminaron las filas sin EEG, con la diadema mal puesta o sin
-#    emociones. El conjunto final no tiene nulos ni duplicados. También se eliminó al participante con un electrodo
-#    plano, que en el EDA aparecía como un grupo atípico separado del resto en el PCA.
-# 2. **PCA:** las bandas de un mismo electrodo están muy correlacionadas, por eso pocos componentes resumen las 20
-#    variables. Cada componente representa un grupo de electrodos o el contraste entre ondas lentas y rápidas.
-# 3. **k-means:** el codo indica el número de grupos y el Silhouette indica qué tan separados están. Los grupos
-#    describen **estados de actividad cerebral** dentro de cada persona más que tipos de personas.
-# 4. **Jerárquico:** se probaron las distancias euclidiana y Manhattan; el ARI indica si son consistentes y se eligió
-#    la combinación con mejor Silhouette sin grupos formados por datos atípicos.
-# 5. **Hipótesis:** si la proporción de participantes de menos de 6 h es parecida en todos los grupos, el clustering
-#    **no apoya H1**, lo que coincide con la prueba de Mann-Whitney de la fase anterior. Cualquier diferencia que se vea
-#    se debe confirmar con una prueba estadística y con más participantes.
+# ### Conclusiones (corrida con los datos reales)
+# 1. **Calidad de los datos:** de 24,723 registros se eliminó 1 fila duplicada, se imputaron 427 nulos de Empatica
+#    (interpolación por participante) y la edad faltante de T003-36 (mediana = 24 años), y se eliminaron 90 filas sin EEG
+#    o con la diadema mal puesta y 6 sin emociones. También se eliminó a **T003-25**, cuyo electrodo AF7 vale 0 en todo el
+#    registro (1,262 filas); es el grupo atípico que en el EDA aparecía separado del resto en el PCA. Quedan **23,364
+#    registros de 19 participantes, sin nulos ni duplicados**, que se resumen en 418 filas (participante x tarea).
+# 2. **PCA:** **5 componentes explican 73.3%** de la varianza de las 20 variables de EEG. PC1 resume los electrodos
+#    temporales, PC2 el frontal izquierdo AF7, PC3 las ondas rápidas Gamma, PC4 el frontal derecho AF8 y PC5 un contraste
+#    mixto. Los pares más correlacionados son bandas vecinas del mismo electrodo (Delta–Theta AF7, r = 0.89) y los más
+#    diferentes son ondas lentas contra rápidas o electrodos distintos (Delta AF8 – Gamma AF8, r = −0.11).
+# 3. **k-means:** el codo indica **k = 3** (Silhouette 0.187): baja activación (foco 3.58), activación temporal rápida
+#    (foco 3.78) y activación frontal (foco 3.88). Son **estados dentro de cada persona**, porque cada cluster incluye a los 19
+#    participantes y a los tres tipos de tarea.
+# 4. **Jerárquico:** euclidiana y Manhattan **no dan resultados consistentes** (ARI de −0.01 a 0.50). Se eligió la
+#    **euclidiana con enlace completo y t = 2** (Silhouette 0.197): baja activación (221) contra alta activación (197).
+#    Coincide de forma moderada con k-means (ARI = 0.32): el jerárquico junta en un solo grupo los dos estados de alta
+#    activación que k-means separa.
+# 5. **Estructura de los datos:** todos los Silhouette están por debajo de 0.25, así que los grupos son **débiles**: la
+#    actividad cerebral cambia de forma continua más que en grupos bien separados.
+# 6. **Hipótesis:** la proporción de participantes de menos de 6 h es parecida en todos los grupos (27% a 36%, frente a
+#    31.6% en toda la base) y el grupo con más foco no es el de los que durmieron más. El clustering **no apoya H1**, lo que
+#    coincide con la prueba de Mann-Whitney de la fase anterior. Lo que sí aparece es una relación pequeña entre la
+#    **activación frontal y un mayor foco y agrado**, que vale la pena probar con más participantes.
 
 # %% [markdown]
 # ## 11. Análisis y reflexión
@@ -1021,8 +1097,13 @@ print((pd.crosstab(datos_pre["cluster_km"], datos_pre["Grupo"], normalize="index
 # **4. ¿Los grupos encontrados ayudan a responder la hipótesis y cuáles son las limitaciones?**
 # Los algoritmos no saben cuánto durmió cada persona; si el sueño cambiara la actividad cerebral, algún grupo tendría
 # muchos más casos de menos de 6 h. Revisar la proporción de sueño y el foco por grupo es una forma independiente de probar
-# la hipótesis. Las limitaciones son la muestra pequeña (19-20 personas), que el clustering siempre forma grupos aunque no
-# existan (por eso se revisa el Silhouette), que el EEG de una diadema de consumo tiene ruido y que el autorreporte es subjetivo.
+# la hipótesis. En nuestros resultados todos los grupos tienen entre 27% y 36% de casos de menos de 6 h (31.6% en toda la
+# base), así que el clustering **no apoya H1**, igual que la prueba de Mann-Whitney. Lo que sí encontramos es que los momentos
+# de mayor activación frontal coinciden con un foco y un agrado un poco mayores.
+# Las limitaciones son la muestra pequeña (19 personas en el modelado), que el clustering siempre forma grupos aunque no
+# existan (por eso revisamos el Silhouette, que fue bajo: menos de 0.25), que el EEG de una diadema de consumo tiene ruido y
+# que el autorreporte es subjetivo. Como siguiente paso conviene agregar más participantes y probar estadísticamente la
+# relación entre activación frontal y foco.
 
 # %% [markdown]
 # ## 12. Referencias
