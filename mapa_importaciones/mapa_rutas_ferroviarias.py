@@ -91,10 +91,10 @@ def dibujar_flujo(ax, curva, color, lw, medio, z, con_flecha=True):
 
 
 def mapa_base(ax, paises, estados, mx, vias, extension, aspecto):
-    ax.set_facecolor("#DCEAF3")
-    paises.plot(ax=ax, color="#ECE8DF", edgecolor="#B9B3A5", linewidth=0.6, zorder=1)
+    ax.set_facecolor("#E4EFEA")
+    paises.plot(ax=ax, color="#EDEDED", edgecolor="#B9B3A5", linewidth=0.6, zorder=1)
     paises[paises["ADMIN"].isin(["Canada", "United States of America"])].plot(
-        ax=ax, color="#F1EEE6", edgecolor="#9C958A", linewidth=0.8, zorder=2)
+        ax=ax, color="#F8F8F8", edgecolor="#8FB8A8", linewidth=0.8, zorder=2)
     if estados is not None:
         estados.boundary.plot(ax=ax, color="#D6CFC2", linewidth=0.35, zorder=2)
     mx.plot(ax=ax, color="#FFFFFF", edgecolor="#C9C1B3", linewidth=0.5, zorder=3)
@@ -106,7 +106,7 @@ def mapa_base(ax, paises, estados, mx, vias, extension, aspecto):
     ax.set_aspect(aspecto)
     ax.set_xticks([]), ax.set_yticks([])
     for s in ax.spines.values():
-        s.set_color("#9C958A")
+        s.set_color("#8FB8A8")
 
 
 def main():
@@ -134,9 +134,9 @@ def main():
     vmax = max(etapa1.values())
     vmax2 = max(c + e for *_, c, e in DATOS)
 
-    fig = plt.figure(figsize=(26, 21), dpi=150, facecolor="#FBFAF7")
+    fig = plt.figure(figsize=(26, 21), dpi=150, facecolor="#FFFFFF")
     fig.text(0.012, 0.976, "Rutas de importación sobre la red ferroviaria real",
-             fontsize=28, fontweight="bold", color="#1E1E1E", va="center")
+             fontsize=28, fontweight="bold", color="#006643", va="center")
     fig.text(0.012, 0.952,
              "Origen (Canadá / EUA) → aduana de entrada → planta · corredores y operadores "
              "según investigación de fuentes públicas",
@@ -147,11 +147,11 @@ def main():
     mapa_base(ax, paises, estados, mx, vias, (-129, -60, 13, 53.5), 1.18)
     for txt, lon, lat, size in [("CANADÁ", -114, 53.0, 20), ("ESTADOS UNIDOS", -114.5, 40.0, 18),
                                 ("MÉXICO", -108.5, 24.0, 18)]:
-        ax.text(lon, lat, txt, fontsize=size, color="#8A8275", fontweight="bold",
+        ax.text(lon, lat, txt, fontsize=size, color="#7A8A82", fontweight="bold",
                 ha="center", va="center", zorder=6, path_effects=HALO)
     for txt, lon, lat in [("Océano\nPacífico", -104.5, 15.6), ("Golfo de\nMéxico", -91.0, 25.6),
                           ("Océano\nAtlántico", -66.5, 31.0)]:
-        ax.text(lon, lat, txt, fontsize=12.5, color="#6E8DA6", style="italic",
+        ax.text(lon, lat, txt, fontsize=12.5, color="#4F8A72", style="italic",
                 ha="center", va="center", zorder=6)
 
     # --- Etapa 1 marítima
@@ -249,7 +249,7 @@ def main():
     leg = ax.legend(handles=leg_items, loc="lower left", fontsize=10.5, title="Simbología",
                     title_fontsize=12, borderpad=0.9, labelspacing=0.8, handlelength=3.2,
                     bbox_to_anchor=(0.005, 0.01))
-    leg.get_frame().set_edgecolor("#9C958A")
+    leg.get_frame().set_edgecolor("#8FB8A8")
     leg.set_zorder(40)
     ax.text(0.995, 0.012,
             "Grosor de línea proporcional al volumen importado.\n"
@@ -257,7 +257,7 @@ def main():
             "Las líneas paralelas son flujos que comparten la misma vía (separados para leerlos).\n"
             "* Punto de origen referencial: la fuente solo indica el país.",
             transform=ax.transAxes, fontsize=9.5, color="#4A4A4A", ha="right", va="bottom",
-            zorder=40, bbox=dict(boxstyle="round,pad=0.5", fc="white", ec="#9C958A", lw=0.8))
+            zorder=40, bbox=dict(boxstyle="round,pad=0.5", fc="white", ec="#8FB8A8", lw=0.8))
 
     # ======================= PANEL DERECHO =======================
     px = 0.645
@@ -269,8 +269,8 @@ def main():
     for i, (titulo, valor, color, sub) in enumerate(kpis):
         x = px + i * (kw + 0.008)
         fig.patches.append(FancyBboxPatch((x, 0.868), kw, 0.066, boxstyle="round,pad=0.004",
-                                          transform=fig.transFigure, fc="white",
-                                          ec="#D9D3C7", lw=1))
+                                          transform=fig.transFigure, fc="#F8F8F8",
+                                          ec="#006643", lw=1))
         fig.text(x + 0.008, 0.918, titulo, fontsize=12, color="#555555")
         fig.text(x + 0.008, 0.892, f"{valor:,.0f}", fontsize=19, fontweight="bold", color=color)
         fig.text(x + 0.008, 0.874, sub, fontsize=10 if i == 0 else 11,
@@ -280,7 +280,7 @@ def main():
     axz = fig.add_axes([px, 0.575, 0.34, 0.265])
     mapa_base(axz, paises, None, mx, vias, (zx0, zx1, zy0, zy1), 1.05)
     axz.set_title("Detalle: corredores del Bajío y llegada a plantas", fontsize=13,
-                  fontweight="bold", loc="left", color="#1E1E1E", pad=6)
+                  fontweight="bold", loc="left", color="#006643", pad=6)
     for planta, aduana, medio, can, eua in sorted(DATOS, key=lambda r: -(r[3] + r[4])):
         corredor, off = ETAPA2[(aduana, planta)]
         color = PLANTAS[planta][5]
@@ -328,19 +328,19 @@ def main():
     axt = fig.add_axes([px, 0.285, 0.34, 0.255])
     axt.axis("off")
     axt.set_xlim(0, 1), axt.set_ylim(0, 1)
-    axt.text(0, 1.0, "Volumen por ruta", fontsize=13, fontweight="bold", color="#1E1E1E", va="top")
+    axt.text(0, 1.0, "Volumen por ruta", fontsize=13, fontweight="bold", color="#006643", va="top")
     cols = [(0.0, "Planta (destino)", "left"), (0.30, "Aduana · medio", "left"),
             (0.715, "Canadá", "right"), (0.845, "EUA", "right"), (0.995, "Total", "right")]
     yh = 0.9
     for x, t, ha in cols:
         axt.text(x, yh, t, fontsize=10, fontweight="bold", color="#555555", ha=ha, va="center")
-    axt.plot([0, 1], [yh - 0.04, yh - 0.04], color="#9C958A", lw=1)
+    axt.plot([0, 1], [yh - 0.04, yh - 0.04], color="#8FB8A8", lw=1)
     filas = sorted(DATOS, key=lambda r: (r[0], -(r[3] + r[4])))
     dy = 0.082
     for i, (planta, aduana, medio, can, eua) in enumerate(filas):
         y = yh - 0.09 - i * dy
         if i % 2 == 0:
-            axt.add_patch(Rectangle((0, y - dy / 2), 1, dy, color="#F2EFE8", zorder=0))
+            axt.add_patch(Rectangle((0, y - dy / 2), 1, dy, color="#F8F8F8", zorder=0))
         axt.add_patch(Rectangle((0, y - 0.025), 0.008, 0.05, color=PLANTAS[planta][5]))
         axt.text(0.018, y, planta, fontsize=9.5, va="center")
         axt.text(0.30, y, f"{'■' if medio == 'Ferroviario' else '◆'} {aduana} · {medio}",
@@ -352,7 +352,7 @@ def main():
         axt.text(0.995, y, f"{can + eua:,.0f}", fontsize=9.5, fontweight="bold",
                  ha="right", va="center")
     yt = yh - 0.09 - len(filas) * dy + dy / 2
-    axt.plot([0, 1], [yt, yt], color="#9C958A", lw=1)
+    axt.plot([0, 1], [yt, yt], color="#8FB8A8", lw=1)
     for x, v, c in [(0.715, total_can, COLOR_PAIS["Canadá"]), (0.845, total_eua, COLOR_PAIS["EUA"]),
                     (0.995, total, "#1E1E1E")]:
         axt.text(x, yt - 0.04, f"{v:,.0f}", fontsize=10, fontweight="bold", color=c,
@@ -363,9 +363,9 @@ def main():
     axc = fig.add_axes([0.012, 0.012, 0.976, 0.255])
     axc.axis("off")
     axc.set_xlim(0, 1), axc.set_ylim(0, 1)
-    axc.add_patch(Rectangle((0, 0), 1, 1, fc="white", ec="#D9D3C7", lw=1, zorder=0))
+    axc.add_patch(Rectangle((0, 0), 1, 1, fc="#F8F8F8", ec="#006643", lw=1, zorder=0))
     axc.text(0.01, 0.955, "Corredores identificados (operador · puntos de paso · nivel de evidencia)",
-             fontsize=14, fontweight="bold", color="#1E1E1E", va="top")
+             fontsize=14, fontweight="bold", color="#006643", va="top")
     titulos = {
         "CAN-NLD": ("Canadá → Nuevo Laredo", COLOR_PAIS["Canadá"]),
         "CAN-CJS": ("Canadá → Cd. Juárez", COLOR_PAIS["Canadá"]),
@@ -433,6 +433,11 @@ def main():
              "operativo real de cada embarque.",
              fontsize=8.6, color="#6B6B6B", va="bottom")
 
+    # Franja de marca: verde corporativo con filete verde lima
+    fig.patches.append(Rectangle((0, 0.994), 1, 0.006, transform=fig.transFigure,
+                                 color="#006643"))
+    fig.patches.append(Rectangle((0, 0.991), 1, 0.003, transform=fig.transFigure,
+                                 color="#91C73E"))
     fig.savefig(SALIDA, dpi=150, facecolor=fig.get_facecolor())
     print(f"Imagen generada: {SALIDA}")
 
