@@ -107,7 +107,7 @@ El servidor entiende importes con símbolo y separadores (`$1,234.56`, `MX$ 99,9
 ## 4. Personalizar
 
 - **Categorías y presupuestos**: edítalos en la pestaña `Config` del Sheets. La app los toma al abrirse. Si agregas
-  o renombras una categoría, ejecuta `rebuildSummary` en Apps Script para que salga como columna en el `Resumen`.
+  o renombras una categoría, ejecuta `rebuildSummary` en Apps Script: actualiza el `Resumen` y el panel de cada mes.
 - **Métodos de pago**: columna E de `Config`.
 - **Moneda**: cambia `CURRENCY` y `CURRENCY_FORMAT` al inicio de `Code.gs`.
 - **Puedes editar directo en Sheets**: agregar filas a mano en la pestaña del mes (columnas A–F) funciona; deja la

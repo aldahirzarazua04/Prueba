@@ -72,9 +72,12 @@ function showLinks() {
   Logger.log('🔑 Token para el Atajo: %s', token);
 }
 
-/** Reconstruye la pestaña Resumen (úsalo si agregaste categorías en Config). */
+/** Reconstruye Resumen y el panel de categorías de cada mes (úsalo si cambiaste categorías en Config). */
 function rebuildSummary() {
-  rebuildSummary_(getSpreadsheet_());
+  const ss = getSpreadsheet_();
+  const cats = getCategories_(ss);
+  listMonthSheets_(ss).forEach(function (ms) { writePanel_(ms.sheet, cats); });
+  rebuildSummary_(ss);
 }
 
 /** Genera un token nuevo (los enlaces anteriores dejan de funcionar). */
@@ -208,7 +211,8 @@ function addExpense_(input) {
   if (!(amount > 0) || amount > 1e9) throw new Error('Monto inválido');
 
   const ss = getSpreadsheet_();
-  const date = parseDate_(input.date) || new Date();
+  const date = input.date ? parseDate_(input.date) : new Date();
+  if (!date) throw new Error('Fecha inválida (usa AAAA-MM-DD)');
 
   const cats = getCategories_(ss);
   const rawCat = String(input.category || '').trim();
@@ -398,6 +402,12 @@ function formatMonthSheet_(ss, sh, cats) {
   const catRange = ss.getSheetByName(CONFIG.CONFIG_SHEET).getRange('B2:B');
   sh.getRange('C2:C').setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInRange(catRange, true).setAllowInvalid(true).build());
+  writePanel_(sh, cats);
+}
+
+/** Panel lateral (I:L) del mes; se puede reescribir cuando cambian las categorías. */
+function writePanel_(sh, cats) {
+  sh.getRange(1, 9, sh.getMaxRows(), 4).clear();
 
   // Panel lateral (I:L): gastado vs. presupuesto por categoría.
   const rows = cats.map(function (c, i) {
@@ -448,7 +458,7 @@ function rebuildSummary_(ss) {
   const kpis = [
     ['Total acumulado', '=SUM(B' + first + ':B' + last + ')', CONFIG.CURRENCY_FORMAT],
     ['Promedio mensual', '=IFERROR(AVERAGE(B' + first + ':B' + last + '),0)', CONFIG.CURRENCY_FORMAT],
-    ['Mes más alto', '=IFERROR(INDEX(A' + first + ':A' + last + ',MATCH(MAX(B' + first + ':B' + last + '),B' + first + ':B' + last + ',0)),"-")', '@'],
+    ['Mes más alto', '=IFERROR(INDEX(A' + first + ':A' + last + ',MATCH(MAX(B' + first + ':B' + last + '),B' + first + ':B' + last + ',0)),"-")', 'General'],
     ['Presupuesto mensual', '=SUM(Config!C2:C)', CONFIG.CURRENCY_FORMAT],
   ];
   kpis.forEach(function (kpi, i) {
@@ -559,12 +569,15 @@ function parseDate_(v) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
   if (!match) return null;
   const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
-  return isNaN(d.getTime()) ? null : d;
+  // Rechaza fechas que no existen (31 de febrero, mes 13) en vez de recorrerlas.
+  if (d.getMonth() !== Number(match[2]) - 1 || d.getDate() !== Number(match[3])) return null;
+  return d;
 }
 
 /** Acepta 120, "120.50", "$1,234.56", "1.234,56", "MX$ 99,90". */
 function parseAmount_(v) {
   if (typeof v === 'number') return round2_(v);
+  if (/^\s*[-(−]/.test(String(v))) return NaN; // "-50" o "(50)" no son gastos válidos
   let s = String(v || '').replace(/[^\d.,]/g, '');
   const lastComma = s.lastIndexOf(','), lastDot = s.lastIndexOf('.');
   if (lastComma >= 0 && lastDot >= 0) {
