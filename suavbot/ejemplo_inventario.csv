@@ -1,0 +1,31 @@
+sku,producto,categoria,region,inventario,ventas_30d,ventas_esperadas,pronostico_nov,pronostico_dic,inventario_seguridad
+P01,Mochila escolar básica,Escolar,Centro,2400,600,900,500,450,150
+P01,Mochila escolar básica,Escolar,Norte,900,450,480,420,380,100
+P01,Mochila escolar básica,Escolar,Occidente,1500,350,700,330,300,90
+P01,Mochila escolar básica,Escolar,Bajío,400,380,400,400,360,90
+P01,Mochila escolar básica,Escolar,Sureste,1800,300,950,280,260,80
+P02,Tenis deportivo running,Calzado,Centro,1100,700,720,800,1100,200
+P02,Tenis deportivo running,Calzado,Norte,350,520,500,600,850,150
+P02,Tenis deportivo running,Calzado,Occidente,900,480,500,560,780,140
+P02,Tenis deportivo running,Calzado,Bajío,220,330,320,380,520,100
+P02,Tenis deportivo running,Calzado,Sureste,1300,260,600,280,390,80
+P03,Playera básica algodón,Ropa,Centro,3000,1400,1450,1500,1700,400
+P03,Playera básica algodón,Ropa,Norte,1500,900,950,950,1100,250
+P03,Playera básica algodón,Ropa,Occidente,2300,820,900,850,1000,250
+P03,Playera básica algodón,Ropa,Bajío,900,600,620,640,760,180
+P03,Playera básica algodón,Ropa,Sureste,1200,1050,1000,1100,1250,300
+P04,Chamarra rompevientos,Ropa,Centro,1400,500,550,900,1200,200
+P04,Chamarra rompevientos,Ropa,Norte,600,700,650,1100,1500,250
+P04,Chamarra rompevientos,Ropa,Occidente,800,380,400,600,800,150
+P04,Chamarra rompevientos,Ropa,Bajío,500,300,320,480,650,120
+P04,Chamarra rompevientos,Ropa,Sureste,1500,200,1200,180,200,60
+P05,Jeans slim fit,Ropa,Centro,1600,800,820,900,1150,250
+P05,Jeans slim fit,Ropa,Norte,1000,560,600,620,800,170
+P05,Jeans slim fit,Ropa,Occidente,650,520,540,600,760,160
+P05,Jeans slim fit,Ropa,Bajío,1200,300,620,330,420,100
+P05,Jeans slim fit,Ropa,Sureste,700,400,420,450,560,120
+P06,Sudadera con capucha,Ropa,Centro,900,650,700,900,1250,220
+P06,Sudadera con capucha,Ropa,Norte,300,600,620,950,1300,250
+P06,Sudadera con capucha,Ropa,Occidente,700,400,430,560,780,150
+P06,Sudadera con capucha,Ropa,Bajío,450,280,300,400,560,110
+P06,Sudadera con capucha,Ropa,Sureste,1100,150,700,140,170,50

@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html{color-scheme:light}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+<title>SuavBot DanuStore</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Nunito:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: panel lateral azul marino (menú, preguntas, fuente de datos) + conversación a la derecha; en celular el panel se abre como cajón. */
+:root{
+  --navy:#13293D; --navy-2:#1E3A55; --navy-3:#2A4A68;
+  --orange:#E07038; --rust:#B5541F;
+  --paper:#F6F4EF; --card:#FFFDF8; --mist:#E8EEF2; --line:#DCD8CF;
+  --ink:#13293D; --ink-2:#4A5866; --ink-3:#6B7783;
+  --on-navy:#F6F4EF; --on-navy-2:#B8C6D3;
+  --red:#C9442F; --red-ink:#9E2F1E; --red-bg:#FBE9E5;
+  --yellow:#E0A100; --yellow-ink:#7A5800; --yellow-bg:#FCF3D9;
+  --green:#3FA56B; --green-ink:#1F6E43; --green-bg:#E3F3EA;
+  --user-bubble:#13293D; --user-ink:#F6F4EF; --chip-line:#13293D;
+  --font-display:"Rubik", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --navy:#0E1F2F; --navy-2:#173149; --navy-3:#23435F;
+  --orange:#EE8A55; --rust:#F09A68;
+  --paper:#0B1622; --card:#132232; --mist:#182A3C; --line:#2A3D51;
+  --ink:#ECE8DF; --ink-2:#B9C3CD; --ink-3:#8D9AA6;
+  --on-navy:#ECE8DF; --on-navy-2:#9FB1C2;
+  --red:#E0604A; --red-ink:#F4A091; --red-bg:#3A1C18;
+  --yellow:#E9B634; --yellow-ink:#F2D27E; --yellow-bg:#352A0E;
+  --green:#4DBB7C; --green-ink:#8ED9AE; --green-bg:#14301F;
+  --user-bubble:#23435F; --user-ink:#ECE8DF; --chip-line:#5B7790;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --navy:#0E1F2F; --navy-2:#173149; --navy-3:#23435F;
+  --orange:#EE8A55; --rust:#F09A68;
+  --paper:#0B1622; --card:#132232; --mist:#182A3C; --line:#2A3D51;
+  --ink:#ECE8DF; --ink-2:#B9C3CD; --ink-3:#8D9AA6;
+  --on-navy:#ECE8DF; --on-navy-2:#9FB1C2;
+  --red:#E0604A; --red-ink:#F4A091; --red-bg:#3A1C18;
+  --yellow:#E9B634; --yellow-ink:#F2D27E; --yellow-bg:#352A0E;
+  --green:#4DBB7C; --green-ink:#8ED9AE; --green-bg:#14301F;
+  --user-bubble:#23435F; --user-ink:#ECE8DF; --chip-line:#5B7790;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+*{box-sizing:border-box}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%}
+
+/* Panel lateral */
+.side{background:var(--navy);color:var(--on-navy);display:flex;flex-direction:column;gap:22px;overflow-y:auto;
+  padding-block:22px;padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.lights{display:flex;flex-direction:column;gap:4px}
+.lights i{display:block;width:11px;height:11px;border-radius:50%}
+.lights i:nth-child(1){background:var(--red)} .lights i:nth-child(2){background:var(--yellow)} .lights i:nth-child(3){background:var(--green)}
+.brand h1{font-family:var(--font-display);font-weight:800;font-size:26px;line-height:1;margin:0;letter-spacing:-.01em}
+.brand small{display:block;color:var(--orange);font-family:var(--font-display);font-weight:500;font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
+.side h2{font-family:var(--font-display);font-weight:500;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--orange);margin:0 0 8px}
+.menu{display:flex;flex-direction:column;gap:6px}
+.menu button{background:var(--navy-2);color:var(--on-navy);border:0;border-radius:8px;text-align:left;padding:9px 12px;font-size:14px;transition:background .15s}
+.menu button:hover{background:var(--navy-3)}
+.qs{display:flex;flex-direction:column}
+.qs button{background:none;border:0;border-bottom:1px solid var(--navy-3);color:var(--on-navy);text-align:left;padding:8px 0;font-size:14px}
+.qs button:hover{color:var(--orange)}
+.datacard{background:var(--navy-2);border-radius:8px;padding:12px;font-size:13px;color:var(--on-navy-2);display:flex;flex-direction:column;gap:8px}
+.datacard b{color:var(--on-navy)}
+.datacard .file{display:inline-flex;align-items:center;gap:6px;color:var(--navy);background:var(--orange);border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer;width:max-content}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--on-navy-2)}
+.legend span{display:flex;gap:8px;align-items:baseline}
+.legend i{flex:none;width:10px;height:10px;border-radius:50%;transform:translateY(1px)}
+.side-foot{margin-top:auto;font-size:12px;color:var(--on-navy-2)}
+
+/* Conversación */
+.chat{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%}
+.topbar{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);background:var(--paper);
+  padding-block:12px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.topbar .who{display:flex;flex-direction:column;min-width:0}
+.topbar .who b{font-family:var(--font-display);font-weight:700;font-size:16px}
+.topbar .who span{font-size:12.5px;color:var(--ink-3)}
+.topbar .status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-3);white-space:nowrap}
+.topbar .status i{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.menu-toggle{display:none;background:var(--navy);color:var(--on-navy);border:0;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px}
+
+.log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;
+  padding-block:20px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.msg{display:flex;flex-direction:column;gap:6px;max-width:min(720px, 100%);min-width:0}
+.msg.bot{align-self:flex-start}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.bubble{border-radius:12px;padding:11px 14px;min-width:0;max-width:100%}
+.bot .bubble{background:var(--card);border:1px solid var(--line)}
+.user .bubble{background:var(--user-bubble);color:var(--user-ink)}
+.bubble p{margin:0 0 6px} .bubble p:last-child{margin-bottom:0}
+.who-tag{font-family:var(--font-display);font-weight:700;font-size:12px;color:var(--rust)}
+.user .who-tag{color:var(--ink-3)}
+.bubble h3{font-family:var(--font-display);font-weight:700;font-size:15.5px;margin:2px 0 8px;text-wrap:balance}
+.bubble ul{margin:4px 0 6px;padding-left:20px} .bubble li{margin:2px 0}
+.src{font-size:12px;color:var(--ink-3);border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.src code{font-family:var(--font-mono);font-size:11.5px;background:var(--mist);border-radius:4px;padding:4px 6px;display:block;overflow-x:auto;white-space:pre;color:var(--ink-2)}
+.notice{background:var(--mist);border-radius:8px;padding:8px 10px;font-size:13.5px;color:var(--ink-2);margin-top:8px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--chip-line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:600}
+.chip:hover{background:var(--mist)}
+.chip.primary{background:var(--navy-3);color:var(--on-navy);border-color:var(--navy-3)}
+.chip.accent{background:var(--orange);border-color:var(--orange);color:#13293D}
+.chip:disabled{opacity:.45;cursor:default}
+
+.tbl-wrap{overflow-x:auto;margin:6px 0;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th{font-family:var(--font-display);font-weight:500;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);text-align:left;background:var(--mist);padding:7px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);white-space:nowrap}
+td.num,th.num{text-align:right}
+tr.clickable{cursor:pointer} tr.clickable:hover td{background:var(--mist)}
+
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px 2px 7px;font-weight:700;font-size:12.5px;white-space:nowrap}
+.pill i{width:9px;height:9px;border-radius:50%}
+.pill.rojo{background:var(--red-bg);color:var(--red-ink)} .pill.rojo i{background:var(--red)}
+.pill.amarillo{background:var(--yellow-bg);color:var(--yellow-ink)} .pill.amarillo i{background:var(--yellow)}
+.pill.verde{background:var(--green-bg);color:var(--green-ink)} .pill.verde i{background:var(--green)}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.kpi span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-family:var(--font-display);font-weight:500}
+.kpi b{font-family:var(--font-display);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.kpi small{display:block;color:var(--ink-3);font-size:12px}
+.formula{font-family:var(--font-mono);font-size:12.5px;background:var(--mist);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre;color:var(--ink-2)}
+
+.composer{border-top:1px solid var(--line);background:var(--paper);display:flex;flex-direction:column;gap:8px;
+  padding-block:10px 14px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.quick .chip{flex:none}
+.inputrow{display:flex;gap:8px;align-items:center}
+.inputrow input[type=text]{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 14px;font:inherit}
+.iconbtn{flex:none;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.send{flex:none;height:42px;border:0;border-radius:10px;background:var(--orange);color:#13293D;font-weight:700;padding:0 16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.typing{display:inline-flex;gap:4px;padding:4px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--ink-3);animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.typing i{animation:none}}
+
+@media (max-width: 860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:fixed;inset:0 auto 0 0;width:min(320px, 88vw);z-index:20;transform:translateX(-105%);transition:transform .2s;
+    padding-top:calc(22px + env(safe-area-inset-top, 0px));padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px))}
+  .side.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
+  .menu-toggle{display:inline-block}
+  .topbar .status{display:none}
+}
+</style>
+
+<div class="app">
+  <aside class="side" id="side" aria-label="Menú de SuavBot">
+    <div class="brand">
+      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div><h1>SuavBot</h1><small>DanuStore · Inventarios</small></div>
+    </div>
+
+    <section>
+      <h2>Menú principal</h2>
+      <div class="menu" id="menu"></div>
+    </section>
+
+    <section>
+      <h2>Preguntas iniciales</h2>
+      <div class="qs" id="qs"></div>
+    </section>
+
+    <section>
+      <h2>Semáforo</h2>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section>
+      <h2>Fuente de datos</h2>
+      <div class="datacard">
+        <div id="dsInfo"></div>
+        <label class="file" for="csv">Adjuntar archivo CSV</label>
+        <input class="sr" type="file" id="csv" accept=".csv,text/csv">
+        <div id="unanswered">Preguntas sin respuesta en esta sesión: <b>0</b></div>
+      </div>
+    </section>
+
+    <div class="side-foot">Prototipo académico · datos de ejemplo. Canal principal: portal web interno; canal secundario: Microsoft Teams.</div>
+  </aside>
+
+  <main class="chat">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" aria-controls="side" aria-expanded="false">Menú</button>
+      <div class="who"><b>SuavBot</b><span>Tu analista de inventarios · basado en reglas</span></div>
+      <div class="status"><i></i>Conectado a inventario_diario</div>
+    </header>
+    <div class="log" id="log" aria-live="polite"></div>
+    <form class="composer" id="composer" autocomplete="off">
+      <div class="quick" id="quick"></div>
+      <div class="inputrow">
+        <label class="iconbtn" for="csv" title="Adjuntar CSV de inventario" aria-label="Adjuntar CSV de inventario">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></svg>
+        </label>
+        <input type="text" id="q" placeholder="Escribe tu consulta, p. ej. ¿Cómo está la región Sureste?" aria-label="Escribe tu consulta">
+        <button class="send" type="submit">Enviar</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   SuavBot · Chatbot de inventarios de DanuStore
+   Tipo: interno, de consulta de datos y basado en reglas.
+   Sin IA generativa: árboles de decisión + botones + palabras
+   clave + consultas parametrizadas a la tabla de inventario.
+   ============================================================ */
+
+// ---------- Base de datos (ejemplo; se puede reemplazar con un CSV) ----------
+const CORTE = "28 oct 2026";
+const PRODUCTOS = {
+  P01: { nombre: "Mochila escolar básica", categoria: "Escolar" },
+  P02: { nombre: "Tenis deportivo running", categoria: "Calzado" },
+  P03: { nombre: "Playera básica algodón", categoria: "Ropa" },
+  P04: { nombre: "Chamarra rompevientos", categoria: "Ropa" },
+  P05: { nombre: "Jeans slim fit", categoria: "Ropa" },
+  P06: { nombre: "Sudadera con capucha", categoria: "Ropa" },
+};
+const REGIONES = ["Centro", "Norte", "Occidente", "Bajío", "Sureste"];
+
+// Umbrales del semáforo en días de cobertura. Se ajustan por región y se revisan cada temporada.
+const UMBRALES = {
+  Centro:    { faltante: 30, sobrestock: 90 },
+  Norte:     { faltante: 30, sobrestock: 90 },
+  Occidente: { faltante: 30, sobrestock: 90 },
+  Bajío:     { faltante: 30, sobrestock: 90 },
+  Sureste:   { faltante: 30, sobrestock: 100 },
+};
+const MARGEN_REVISAR = 10;      // días antes del umbral de sobrestock que ya se marcan en amarillo
+const OBJETIVO_TRASLADO = [60, 90];
+const ALZA_PROMOCION = 0.5;     // supuesto: una promoción sube 50 % la venta diaria
+const ERROR_REENTRENO = 0.10;   // si el error del pronóstico supera 10 %, se reentrena
+
+const ENCARGADOS = {
+  General:   { rol: "Planeación de inventarios (corporativo)", contacto: "planeacion.inventarios@danustore.example · ext. 2100" },
+  Centro:    { rol: "Gerencia regional Centro", contacto: "gerencia.centro@danustore.example · ext. 2110" },
+  Norte:     { rol: "Gerencia regional Norte", contacto: "gerencia.norte@danustore.example · ext. 2120" },
+  Occidente: { rol: "Gerencia regional Occidente", contacto: "gerencia.occidente@danustore.example · ext. 2130" },
+  Bajío:     { rol: "Gerencia regional Bajío", contacto: "gerencia.bajio@danustore.example · ext. 2140" },
+  Sureste:   { rol: "Gerencia regional Sureste", contacto: "gerencia.sureste@danustore.example · ext. 2150" },
+  Logística: { rol: "Logística y traslados", contacto: "logistica@danustore.example · ext. 2200" },
+};
+
+// inv = inventario actual, v30 = ventas reales últimos 30 días, esp = ventas esperadas (pronóstico del mes que cerró),
+// nov/dic = pronóstico de ventas del mes, seg = inventario de seguridad. Todo en piezas.
+const SEMILLA = [
+  ["P01","Centro",2400,600,900,500,450,150], ["P01","Norte",900,450,480,420,380,100], ["P01","Occidente",1500,350,700,330,300,90],
+  ["P01","Bajío",400,380,400,400,360,90],    ["P01","Sureste",1800,300,950,280,260,80],
+  ["P02","Centro",1100,700,720,800,1100,200],["P02","Norte",350,520,500,600,850,150], ["P02","Occidente",900,480,500,560,780,140],
+  ["P02","Bajío",220,330,320,380,520,100],   ["P02","Sureste",1300,260,600,280,390,80],
+  ["P03","Centro",3000,1400,1450,1500,1700,400],["P03","Norte",1500,900,950,950,1100,250],["P03","Occidente",2300,820,900,850,1000,250],
+  ["P03","Bajío",900,600,620,640,760,180],   ["P03","Sureste",1200,1050,1000,1100,1250,300],
+  ["P04","Centro",1400,500,550,900,1200,200],["P04","Norte",600,700,650,1100,1500,250],["P04","Occidente",800,380,400,600,800,150],
+  ["P04","Bajío",500,300,320,480,650,120],   ["P04","Sureste",1500,200,1200,180,200,60],
+  ["P05","Centro",1600,800,820,900,1150,250],["P05","Norte",1000,560,600,620,800,170],["P05","Occidente",650,520,540,600,760,160],
+  ["P05","Bajío",1200,300,620,330,420,100],  ["P05","Sureste",700,400,420,450,560,120],
+  ["P06","Centro",900,650,700,900,1250,220], ["P06","Norte",300,600,620,950,1300,250],["P06","Occidente",700,400,430,560,780,150],
+  ["P06","Bajío",450,280,300,400,560,110],   ["P06","Sureste",1100,150,700,140,170,50],
+];
+let DB = SEMILLA.map(([sku,region,inv,v30,esp,nov,dic,seg]) => ({sku,region,inv,v30,esp,nov,dic,seg}));
+let FUENTE = "inventario_diario (datos de ejemplo)";
+
+// ---------- Cálculos (deterministas y auditables) ----------
+const nf = new Intl.NumberFormat("es-MX");
+const fmt = n => nf.format(Math.round(n));
+const pct = x => `${(x*100).toFixed(1).replace(".0","")} %`;
+const ventaDiaria = r => r.v30 / 30;
+const cobertura = r => r.v30 > 0 ? r.inv / ventaDiaria(r) : Infinity;
+const pctVendido = r => r.esp > 0 ? r.v30 / r.esp : 0;
+const row = (sku, region) => DB.find(r => r.sku === sku && r.region === region);
+const nombre = sku => PRODUCTOS[sku]?.nombre ?? sku;
+
+function semaforo(r){
+  const c = cobertura(r), u = UMBRALES[r.region] ?? {faltante:30, sobrestock:90};
+  if (c > u.sobrestock) return { color:"rojo", label:"Sobrestock", motivo:`cobertura mayor a ${u.sobrestock} días` };
+  if (c < u.faltante)   return { color:"amarillo", label:"Revisar", motivo:`riesgo de faltante (menos de ${u.faltante} días)` };
+  if (c >= u.sobrestock - MARGEN_REVISAR) return { color:"amarillo", label:"Revisar", motivo:`cerca del umbral de ${u.sobrestock} días` };
+  return { color:"verde", label:"Sano", motivo:"inventario equilibrado con la demanda" };
+}
+const pill = s => `<span class="pill ${s.color}"><i></i>${s.label}</span>`;
+const diasTxt = c => c === Infinity ? "sin ventas" : `${fmt(c)} días`;
+
+function pedidoSugerido(r, mes){
+  const pron = r[mes];
+  return { pron, valor: pron - r.inv + r.seg };
+}
+
+function propuestaTraslado(sku, origenPreferido){
+  const filas = DB.filter(r => r.sku === sku && r.v30 > 0);
+  if (filas.length < 2) return null;
+  const orden = [...filas].sort((a,b) => cobertura(b) - cobertura(a));
+  const origen = origenPreferido ? filas.find(r => r.region === origenPreferido) : orden[0];
+  const destino = orden.filter(r => r !== origen).at(-1);
+  if (!origen || !destino) return null;
+  const meta = (OBJETIVO_TRASLADO[0] + OBJETIVO_TRASLADO[1]) / 2; // 75 días
+  const puedeDar = origen.inv - meta * ventaDiaria(origen);
+  const necesita = meta * ventaDiaria(destino) - destino.inv;
+  const piezas = Math.floor(Math.min(puedeDar, necesita) / 10) * 10;
+  return { origen, destino, piezas,
+    cobOrigenDespues: piezas > 0 ? (origen.inv - piezas) / ventaDiaria(origen) : cobertura(origen),
+    cobDestinoDespues: piezas > 0 ? (destino.inv + piezas) / ventaDiaria(destino) : cobertura(destino) };
+}
+
+function accionSugerida(r){
+  const s = semaforo(r);
+  if (s.color === "rojo"){
+    const otros = DB.filter(x => x.sku === r.sku && x.region !== r.region && cobertura(x) < (UMBRALES[x.region]?.faltante ?? 30) + 15);
+    if (otros.length) return `Trasladar a ${otros.sort((a,b)=>cobertura(a)-cobertura(b))[0].region}`;
+    if (pctVendido(r) < 0.5) return "Promoción";
+    return "Ajustar pedido";
+  }
+  if (s.color === "amarillo" && cobertura(r) < (UMBRALES[r.region]?.faltante ?? 30)){
+    const fuente = DB.filter(x => x.sku === r.sku && semaforo(x).color === "rojo");
+    return fuente.length ? `Recibir traslado de ${fuente.sort((a,b)=>cobertura(b)-cobertura(a))[0].region}` : "Adelantar pedido";
+  }
+  if (s.color === "amarillo") return "Dar seguimiento";
+  return "Sin acción inmediata";
+}
+
+// ---------- Interfaz ----------
+const $ = s => document.querySelector(s);
+const log = $("#log");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let sinRespuesta = [];
+let pendiente = null; // { intent, sku, region, mes } mientras faltan parámetros
+
+function userMsg(text){
+  const m = document.createElement("div");
+  m.className = "msg user";
+  m.innerHTML = `<span class="who-tag">Tú</span><div class="bubble">${esc(text)}</div>`;
+  log.appendChild(m); scrollDown();
+}
+function botMsg(html, {chips = [], fuente = null, consulta = null} = {}){
+  const m = document.createElement("div");
+  m.className = "msg bot";
+  let src = "";
+  if (fuente) src = `<div class="src"><span>Fuente: ${esc(fuente)} · corte ${CORTE}</span>${consulta ? `<code>${esc(consulta)}</code>` : ""}</div>`;
+  m.innerHTML = `<span class="who-tag">SuavBot</span><div class="bubble">${html}${src}</div>`;
+  if (chips.length){
+    const c = document.createElement("div");
+    c.className = "chips";
+    chips.forEach(ch => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (ch.kind ? " " + ch.kind : "");
+      b.textContent = ch.label;
+      b.addEventListener("click", () => { if (ch.echo !== false) userMsg(ch.label); ch.run(b); });
+      c.appendChild(b);
+    });
+    m.appendChild(c);
+  }
+  log.appendChild(m);
+  m.querySelectorAll("tr[data-sku]").forEach(tr => tr.addEventListener("click", () => {
+    userMsg(`Ver detalle: ${nombre(tr.dataset.sku)} · ${tr.dataset.region}`);
+    responder(() => detalle(tr.dataset.sku, tr.dataset.region));
+  }));
+  scrollDown();
+  return m;
+}
+function scrollDown(){ requestAnimationFrame(() => log.scrollTop = log.scrollHeight); }
+function responder(fn){
+  const t = document.createElement("div");
+  t.className = "msg bot";
+  t.innerHTML = `<span class="who-tag">SuavBot</span><div class="bubble"><span class="typing" aria-label="Escribiendo"><i></i><i></i><i></i></span></div>`;
+  log.appendChild(t); scrollDown();
+  setTimeout(() => { t.remove(); fn(); }, 380);
+}
+const chipMenu = () => ({ label:"Regresar al menú", kind:"primary", run: () => responder(menuPrincipal) });
+const chipEncargado = (tema) => ({ label:"Contactar encargado", kind:"accent", run: () => responder(() => contacto(tema)) });
+
+// ---------- Flujos ----------
+const MENU = [
+  { label:"Consultar inventario", run: () => pedirParametros("consultar") },
+  { label:"Revisar productos con sobrestock", run: sobrestock },
+  { label:"Consultar ventas por región", run: () => ventasRegion() },
+  { label:"Calcular pedido sugerido", run: () => pedirParametros("pedido") },
+  { label:"Revisar posibles redistribuciones", run: () => redistribuir() },
+  { label:"Alertas del día", run: alertasDelDia },
+  { label:"Reporte mensual", run: reporteMensual },
+  { label:"Temporada (Buen Fin)", run: temporada },
+];
+const PREGUNTAS = [
+  "¿Cuánto inventario tenemos disponible?",
+  "¿Qué productos presentan sobrestock?",
+  "¿Qué región tiene mayores ventas?",
+  "¿Cuánto inventario debemos pedir?",
+  "¿Qué productos podemos redistribuir?",
+];
+
+function bienvenida(){
+  const rojos = DB.filter(r => semaforo(r).color === "rojo").length;
+  botMsg(`<p>¡Hola! Soy <b>SuavBot</b>, tu asistente de inventarios. ¿En qué puedo ayudarte hoy? Puedes consultar el menú principal o escribir tu pregunta.</p>
+    <div class="notice"><b>Notificación mensual:</b> ${rojos} combinaciones producto-región están en sobrestock al corte del ${CORTE}.</div>`,
+    { chips: [
+      { label:"Ver alertas del día", kind:"accent", run: alertasDelDia },
+      { label:"Ver menú principal", kind:"primary", run: menuPrincipal },
+    ]});
+}
+function menuPrincipal(){
+  botMsg(`<p>Este es el menú principal. Elige una opción:</p>`,
+    { chips: MENU.map(m => ({ label:m.label, run: () => responder(m.run) })) });
+}
+
+function pedirParametros(intent, datos = {}){
+  pendiente = { intent, ...datos };
+  if (!pendiente.sku){
+    const txt = intent === "pedido" ? "Selecciona el producto para calcular el pedido sugerido." :
+                intent === "explicar" ? "¿De qué producto quieres la explicación?" :
+                "¡Perfecto! Selecciona el producto que deseas consultar (o escribe el nombre).";
+    botMsg(`<p>${txt}</p>`, { chips: Object.keys(PRODUCTOS).map(sku => ({ label: nombre(sku), run: () => { pendiente.sku = sku; responder(() => pedirParametros(pendiente.intent, pendiente)); } })) });
+    return;
+  }
+  if (!pendiente.region){
+    const extra = intent === "consultar" ? [{ label:"Todas las regiones", kind:"primary", run: () => { const s = pendiente.sku; pendiente = null; responder(() => productoTodas(s)); } }] : [];
+    botMsg(`<p>Ahora selecciona la región de <b>${nombre(pendiente.sku)}</b>.</p>`,
+      { chips: [...REGIONES.map(reg => ({ label: reg, run: () => { pendiente.region = reg; responder(() => pedirParametros(pendiente.intent, pendiente)); } })), ...extra] });
+    return;
+  }
+  if (intent === "pedido" && !pendiente.mes){
+    botMsg(`<p>¿Para qué mes calculo el pedido de <b>${nombre(pendiente.sku)}</b> en <b>${pendiente.region}</b>?</p>`,
+      { chips: [["nov","Noviembre 2026"],["dic","Diciembre 2026"]].map(([k,l]) => ({ label:l, run: () => { pendiente.mes = k; responder(() => pedirParametros("pedido", pendiente)); } })) });
+    return;
+  }
+  const p = pendiente; pendiente = null;
+  if (intent === "consultar") detalle(p.sku, p.region);
+  else if (intent === "pedido") pedido(p.sku, p.region, p.mes);
+  else if (intent === "explicar") explicar(p.sku, p.region);
+}
+
+// Flujo 2 · Consultar producto
+function detalle(sku, region){
+  const r = row(sku, region);
+  if (!r) return noDisponible(`No encontré ${nombre(sku)} en ${region} en la base de datos.`);
+  const s = semaforo(r), c = cobertura(r), pv = pctVendido(r);
+  let extra = "";
+  if (pv < 0.2) extra = `<div class="notice">Este producto vende <b>menos del 20 %</b> de lo esperado en ${region} (${pct(pv)}). Te sugiero revisar una promoción o un traslado.</div>`;
+  botMsg(`<h3>${nombre(sku)} · ${region} ${pill(s)}</h3>
+    <div class="kpis">
+      <div class="kpi"><span>Inventario actual</span><b>${fmt(r.inv)}</b><small>piezas</small></div>
+      <div class="kpi"><span>Ventas 30 días</span><b>${fmt(r.v30)}</b><small>${pct(pv)} de lo esperado</small></div>
+      <div class="kpi"><span>Cobertura</span><b>${diasTxt(c)}</b><small>${s.motivo}</small></div>
+      <div class="kpi"><span>Pronóstico nov</span><b>${fmt(r.nov)}</b><small>dic: ${fmt(r.dic)}</small></div>
+    </div>
+    <p><b>Acción sugerida:</b> ${accionSugerida(r)}.</p>${extra}`,
+    { fuente: FUENTE,
+      consulta: `SELECT inventario, ventas_30d, pronostico_nov, pronostico_dic\nFROM inventario_diario WHERE sku='${sku}' AND region='${region}';\n-- cobertura = inventario / (ventas_30d / 30)`,
+      chips: [
+        { label:"Trasladar", run: () => responder(() => redistribuir(sku, s.color === "rojo" ? region : null)) },
+        { label:"Promoción", run: () => responder(() => promocion(sku, region)) },
+        { label:"Ajustar pedido", run: () => responder(() => pedirParametros("pedido", { sku, region })) },
+        { label:"¿Por qué este pronóstico?", run: () => responder(() => explicar(sku, region)) },
+        chipMenu(),
+      ]});
+}
+
+function productoTodas(sku){
+  const filas = DB.filter(r => r.sku === sku);
+  const tot = filas.reduce((a,r) => ({inv:a.inv+r.inv, v30:a.v30+r.v30}), {inv:0,v30:0});
+  botMsg(`<h3>${nombre(sku)} · todas las regiones</h3>
+    <p>Total: <b>${fmt(tot.inv)}</b> piezas en inventario y <b>${fmt(tot.v30)}</b> vendidas en 30 días. Toca una fila para ver el detalle.</p>
+    ${tabla(filas, ["region","inv","v30","cob","sem"])}`,
+    { fuente: FUENTE, consulta:`SELECT region, inventario, ventas_30d FROM inventario_diario WHERE sku='${sku}';`,
+      chips: [{ label:"Revisar redistribución", run: () => responder(() => redistribuir(sku)) }, chipMenu()] });
+}
+
+function regionResumen(region){
+  const filas = DB.filter(r => r.region === region);
+  const cuenta = {rojo:0, amarillo:0, verde:0};
+  filas.forEach(r => cuenta[semaforo(r).color]++);
+  const peor = [...filas].sort((a,b) => cobertura(b)-cobertura(a))[0];
+  botMsg(`<h3>¿Cómo está la región ${region}?</h3>
+    <p><span class="pill rojo"><i></i>${cuenta.rojo} sobrestock</span> <span class="pill amarillo"><i></i>${cuenta.amarillo} revisar</span> <span class="pill verde"><i></i>${cuenta.verde} sano</span></p>
+    ${tabla(filas, ["producto","inv","v30","cob","sem","accion"])}
+    <p>El caso más crítico es <b>${nombre(peor.sku)}</b> con ${diasTxt(cobertura(peor))} de cobertura. Umbral de sobrestock en ${region}: ${UMBRALES[region].sobrestock} días.</p>`,
+    { fuente: FUENTE, consulta:`SELECT sku, inventario, ventas_30d FROM inventario_diario WHERE region='${region}';`,
+      chips: [{ label:`Ver ${nombre(peor.sku)}`, run: () => responder(() => detalle(peor.sku, region)) }, chipEncargado(region), chipMenu()] });
+}
+
+function inventarioGlobal(){
+  const porRegion = REGIONES.map(reg => {
+    const f = DB.filter(r => r.region === reg);
+    return { reg, inv: f.reduce((a,r)=>a+r.inv,0), v30: f.reduce((a,r)=>a+r.v30,0) };
+  });
+  const tot = porRegion.reduce((a,x) => a + x.inv, 0);
+  botMsg(`<h3>Inventario disponible</h3>
+    <p>En total hay <b>${fmt(tot)}</b> piezas en ${REGIONES.length} regiones y ${Object.keys(PRODUCTOS).length} productos.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Región</th><th class="num">Inventario</th><th class="num">Ventas 30 d</th><th class="num">Cobertura</th></tr></thead><tbody>
+    ${porRegion.map(x => `<tr><td>${x.reg}</td><td class="num">${fmt(x.inv)}</td><td class="num">${fmt(x.v30)}</td><td class="num">${fmt(x.inv/(x.v30/30))} días</td></tr>`).join("")}
+    </tbody></table></div>`,
+    { fuente: FUENTE, consulta:`SELECT region, SUM(inventario), SUM(ventas_30d) FROM inventario_diario GROUP BY region;`,
+      chips: [...REGIONES.map(reg => ({ label:`Región ${reg}`, run: () => responder(() => regionResumen(reg)) })), chipMenu()] });
+}
+
+function tabla(filas, cols){
+  const H = { region:"Región", producto:"Producto", inv:"Inventario", v30:"Ventas 30 d", cob:"Cobertura", sem:"Semáforo", accion:"Acción sugerida", pv:"% de lo esperado" };
+  const num = ["inv","v30","cob","pv"];
+  const cell = (r,c) => ({ region:r.region, producto:nombre(r.sku), inv:fmt(r.inv), v30:fmt(r.v30), cob:diasTxt(cobertura(r)), sem:pill(semaforo(r)), accion:accionSugerida(r), pv:pct(pctVendido(r)) }[c]);
+  return `<div class="tbl-wrap"><table><thead><tr>${cols.map(c => `<th class="${num.includes(c)?"num":""}">${H[c]}</th>`).join("")}</tr></thead><tbody>
+    ${filas.map(r => `<tr class="clickable" data-sku="${r.sku}" data-region="${r.region}" tabindex="0">${cols.map(c => `<td class="${num.includes(c)?"num":""}">${cell(r,c)}</td>`).join("")}</tr>`).join("")}
+  </tbody></table></div>`;
+}
+
+// Flujo 1 · Alertas del día (prompt 1)
+function alertasDelDia(){
+  const top = [...DB].sort((a,b) => cobertura(b)-cobertura(a)).slice(0,5);
+  const riesgo = [...DB].sort((a,b) => cobertura(a)-cobertura(b)).slice(0,3);
+  botMsg(`<h3>Alertas del día</h3>
+    <p><b>5 producto-región con más días de cobertura</b></p>${tabla(top, ["producto","region","cob","sem","accion"])}
+    <p><b>3 con riesgo de faltante</b></p>${tabla(riesgo, ["producto","region","cob","sem","accion"])}
+    <p>Toca una fila para ver el detalle y elegir: Trasladar, Promoción o Ajustar pedido.</p>`,
+    { fuente: FUENTE, consulta:`SELECT sku, region, inventario/(ventas_30d/30.0) AS cobertura\nFROM inventario_diario ORDER BY cobertura DESC LIMIT 5;  -- y ASC LIMIT 3`,
+      chips: [{ label:`Trasladar ${nombre(top[0].sku)}`, run: () => responder(() => redistribuir(top[0].sku, top[0].region)) }, chipMenu()] });
+}
+
+function sobrestock(){
+  const rojos = DB.filter(r => semaforo(r).color === "rojo").sort((a,b) => cobertura(b)-cobertura(a));
+  if (!rojos.length) return botMsg(`<p>No hay productos en sobrestock al corte del ${CORTE}.</p>`, { fuente: FUENTE, chips:[chipMenu()] });
+  botMsg(`<h3>Productos con sobrestock</h3><p>${rojos.length} combinaciones producto-región superan el umbral de su región.</p>
+    ${tabla(rojos, ["producto","region","inv","cob","pv","accion"])}`,
+    { fuente: FUENTE, consulta:`SELECT sku, region FROM inventario_diario\nWHERE inventario/(ventas_30d/30.0) > umbral_sobrestock(region);`,
+      chips: [{ label:"Revisar redistribuciones", run: () => responder(() => redistribuir()) }, chipMenu()] });
+}
+
+function ventasRegion(region){
+  if (region){
+    const f = DB.filter(r => r.region === region).sort((a,b) => b.v30-a.v30);
+    return botMsg(`<h3>Ventas en ${region} (últimos 30 días)</h3>${tabla(f, ["producto","v30","pv","sem"])}`,
+      { fuente: FUENTE, consulta:`SELECT sku, ventas_30d, ventas_esperadas FROM inventario_diario WHERE region='${region}' ORDER BY ventas_30d DESC;`, chips:[chipMenu()] });
+  }
+  const pr = REGIONES.map(reg => { const f = DB.filter(r => r.region === reg); return { reg, v30: f.reduce((a,r)=>a+r.v30,0), esp: f.reduce((a,r)=>a+r.esp,0) }; }).sort((a,b) => b.v30-a.v30);
+  botMsg(`<h3>Ventas por región</h3>
+    <p>La región con mayores ventas es <b>${pr[0].reg}</b> con ${fmt(pr[0].v30)} piezas en 30 días.</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Región</th><th class="num">Ventas 30 d</th><th class="num">Esperado</th><th class="num">% vendido</th></tr></thead><tbody>
+    ${pr.map(x => `<tr><td>${x.reg}</td><td class="num">${fmt(x.v30)}</td><td class="num">${fmt(x.esp)}</td><td class="num">${pct(x.v30/x.esp)}</td></tr>`).join("")}
+    </tbody></table></div>`,
+    { fuente: FUENTE, consulta:`SELECT region, SUM(ventas_30d), SUM(ventas_esperadas) FROM inventario_diario GROUP BY region ORDER BY 2 DESC;`,
+      chips: [...pr.map(x => ({ label:`Detalle ${x.reg}`, run: () => responder(() => ventasRegion(x.reg)) })), chipMenu()] });
+}
+
+// Flujo 3 · ¿Cuánto pedir? (prompt 2)
+function pedido(sku, region, mes){
+  const r = row(sku, region);
+  if (!r) return noDisponible(`No encontré ${nombre(sku)} en ${region}.`);
+  const { pron, valor } = pedidoSugerido(r, mes);
+  const mesTxt = mes === "nov" ? "noviembre" : "diciembre";
+  const conclusion = valor <= 0
+    ? `<p><b>Recomendación: no pedir.</b> El inventario actual ya cubre el pronóstico de ${mesTxt} y el inventario de seguridad; sobran ${fmt(-valor)} piezas.</p>`
+    : `<p><b>Pedido sugerido: ${fmt(valor)} piezas</b> de ${nombre(sku)} para ${region} en ${mesTxt}.</p>`;
+  botMsg(`<h3>Pedido sugerido · ${nombre(sku)} · ${region} · ${mesTxt}</h3>
+    <div class="formula">  pronóstico ${mesTxt}       ${fmt(pron).padStart(7)}
+− inventario actual        ${fmt(r.inv).padStart(7)}
++ inventario de seguridad  ${fmt(r.seg).padStart(7)}
+= pedido sugerido          ${fmt(valor).padStart(7)}</div>
+    ${conclusion}`,
+    { fuente: FUENTE, consulta:`SELECT pronostico_${mes}, inventario, inventario_seguridad\nFROM inventario_diario WHERE sku='${sku}' AND region='${region}';`,
+      chips: [
+        ...(valor <= 0 ? [{ label:"Ver redistribución", run: () => responder(() => redistribuir(sku, region)) }] : []),
+        { label:"¿Por qué esta cifra?", run: () => responder(() => explicar(sku, region)) },
+        chipMenu() ]});
+}
+
+// Flujo 4 · Redistribuir (prompt 3)
+function redistribuir(sku, origenPreferido){
+  if (!sku){
+    const candidatos = Object.keys(PRODUCTOS).map(s => ({ s, p: propuestaTraslado(s) })).filter(x => x.p && x.p.piezas > 0 && semaforo(x.p.origen).color === "rojo");
+    if (!candidatos.length) return botMsg(`<p>No encontré traslados que dejen ambas regiones cerca de ${OBJETIVO_TRASLADO.join("–")} días.</p>`, { fuente: FUENTE, chips:[chipMenu()] });
+    return botMsg(`<h3>Productos que podemos redistribuir</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Producto</th><th>Origen</th><th>Destino</th><th class="num">Piezas</th></tr></thead><tbody>
+      ${candidatos.map(({s,p}) => `<tr><td>${nombre(s)}</td><td>${p.origen.region} (${diasTxt(cobertura(p.origen))})</td><td>${p.destino.region} (${diasTxt(cobertura(p.destino))})</td><td class="num">${fmt(p.piezas)}</td></tr>`).join("")}
+      </tbody></table></div><p>Elige un producto para ver la propuesta completa y aprobarla.</p>`,
+      { fuente: FUENTE, consulta:`-- por producto: región con más cobertura (origen) y con menos (destino)`,
+        chips: [...candidatos.map(({s}) => ({ label: nombre(s), run: () => responder(() => redistribuir(s)) })), chipMenu()] });
+  }
+  const p = propuestaTraslado(sku, origenPreferido);
+  if (!p || p.piezas <= 0){
+    return botMsg(`<p>Para <b>${nombre(sku)}</b> no hay un traslado que deje ambas regiones cerca de ${OBJETIVO_TRASLADO.join("–")} días. Te sugiero revisar promoción o ajustar el pedido.</p>`,
+      { fuente: FUENTE, chips: [{ label:"Ver todas las regiones", run: () => responder(() => productoTodas(sku)) }, chipMenu()] });
+  }
+  const dentro = x => x >= OBJETIVO_TRASLADO[0] - 10 && x <= OBJETIVO_TRASLADO[1];
+  botMsg(`<h3>Propuesta de traslado · ${nombre(sku)}</h3>
+    <div class="tbl-wrap"><table><thead><tr><th></th><th>Región</th><th class="num">Inventario</th><th class="num">Cobertura hoy</th><th class="num">Después</th></tr></thead><tbody>
+      <tr><td>Origen</td><td>${p.origen.region}</td><td class="num">${fmt(p.origen.inv)}</td><td class="num">${diasTxt(cobertura(p.origen))}</td><td class="num">${fmt(p.cobOrigenDespues)} días</td></tr>
+      <tr><td>Destino</td><td>${p.destino.region}</td><td class="num">${fmt(p.destino.inv)}</td><td class="num">${diasTxt(cobertura(p.destino))}</td><td class="num">${fmt(p.cobDestinoDespues)} días</td></tr>
+    </tbody></table></div>
+    <p><b>Trasladar ${fmt(p.piezas)} piezas</b> de ${p.origen.region} a ${p.destino.region}.
+    ${dentro(p.cobOrigenDespues) && dentro(p.cobDestinoDespues) ? `Ambas regiones quedan cerca del objetivo de ${OBJETIVO_TRASLADO.join("–")} días.`
+      : p.cobOrigenDespues > OBJETIVO_TRASLADO[1] ? `${p.destino.region} queda cubierta, pero a ${p.origen.region} todavía le sobra inventario. Considera un segundo destino o una promoción.`
+      : `Es el máximo que se puede mover sin dejar a ${p.origen.region} por debajo del objetivo.`}</p>`,
+    { fuente: FUENTE, consulta:`piezas = min(inv_origen − 75·venta_diaria_origen, 75·venta_diaria_destino − inv_destino)`,
+      chips: [
+        { label:"Aprobar traslado", kind:"accent", run: (b) => { b.disabled = true; responder(() => aprobar(p)); } },
+        { label:"Rechazar", run: () => responder(() => botMsg(`<p>Listo, descarté la propuesta. No se registró ningún movimiento.</p>`, { chips:[chipMenu()] })) },
+        chipMenu() ]});
+}
+function aprobar(p){
+  const folio = `TR-2026-${String(Math.floor(1000 + Math.random()*9000))}`;
+  botMsg(`<p>Registré la solicitud <b>${folio}</b>: ${fmt(p.piezas)} piezas de ${nombre(p.origen.sku)}, de ${p.origen.region} a ${p.destino.region}.</p>
+    <p>La solicitud queda pendiente de aprobación de ${ENCARGADOS.Logística.rol}. SuavBot no mueve inventario por sí mismo; el inventario se actualizará cuando logística confirme el envío.</p>`,
+    { chips: [chipEncargado("Logística"), chipMenu()] });
+}
+
+// Prompt 5 · Producto que no se vende
+function promocion(sku, region){
+  const r = row(sku, region);
+  const d = ventaDiaria(r), dPromo = d * (1 + ALZA_PROMOCION), u = UMBRALES[region].sobrestock;
+  const exceso = r.inv - u * d;
+  if (exceso <= 0){
+    return botMsg(`<p>${nombre(sku)} en ${region} no está en sobrestock (${diasTxt(cobertura(r))}). Una promoción no es necesaria por ahora.</p>`, { fuente: FUENTE, chips:[chipMenu()] });
+  }
+  const sinPromo = exceso / d, conPromo = exceso / dPromo;
+  botMsg(`<h3>Promoción · ${nombre(sku)} · ${region}</h3>
+    <p>Vende ${pct(pctVendido(r))} de lo esperado y tiene ${diasTxt(cobertura(r))} de cobertura (umbral ${u} días).</p>
+    <ul><li>Sin promoción, la cobertura bajaría a ${u} días en <b>${fmt(sinPromo)} días</b>.</li>
+    <li>Con una promoción que suba la venta 50 % (de ${fmt(d)} a ${fmt(dPromo)} piezas por día), bajaría en <b>${fmt(conPromo)} días</b>.</li></ul>
+    <div class="notice">El 50 % es un supuesto de planeación, no un dato histórico. Confírmalo con Mercadotecnia antes de lanzar la promoción.</div>`,
+    { fuente: FUENTE, consulta:`días = (inventario − umbral·venta_diaria) / venta_diaria_con_promo`,
+      chips: [{ label:"Comparar con traslado", run: () => responder(() => redistribuir(sku, region)) }, chipMenu()] });
+}
+
+// Prompt 6 · Explicar al gerente
+function explicar(sku, region){
+  if (!sku || !region) return pedirParametros("explicar", { sku, region });
+  const r = row(sku, region);
+  const veces = r.v30 > 0 ? r.esp / r.v30 : 0;
+  const { valor } = pedidoSugerido(r, "nov");
+  botMsg(`<h3>¿Por qué SuavBot sugiere esta cifra?</h3>
+    <p>El pronóstico nuevo de ${nombre(sku)} en ${region} se calcula con las <b>ventas reales de los últimos 30 días</b>: se vendieron ${fmt(r.v30)} piezas.</p>
+    <p>El pronóstico anterior esperaba ${fmt(r.esp)} piezas, es decir ${veces >= 1.05 ? `<b>${veces.toFixed(1).replace(".0","")} veces más</b> de lo que realmente se vendió` : veces <= 0.95 ? `menos de lo que se vendió` : `casi lo mismo que se vendió`}.</p>
+    <p>${valor <= 0 ? `Por eso hoy la recomendación es <b>pedir menos o no pedir</b>: el inventario actual (${fmt(r.inv)} piezas) ya cubre noviembre.` : `Con esa base, el pedido sugerido para noviembre es de <b>${fmt(valor)} piezas</b>.`}</p>`,
+    { fuente: FUENTE, consulta:`SELECT ventas_30d, ventas_esperadas, inventario FROM inventario_diario WHERE sku='${sku}' AND region='${region}';`,
+      chips: [{ label:"Ver detalle", run: () => responder(() => detalle(sku, region)) }, chipMenu()] });
+}
+
+// Flujo 5 · Reporte mensual
+function reporteMensual(){
+  const filas = REGIONES.map(reg => {
+    const f = DB.filter(r => r.region === reg);
+    const inv = f.reduce((a,r)=>a+r.inv,0), v30 = f.reduce((a,r)=>a+r.v30,0), esp = f.reduce((a,r)=>a+r.esp,0);
+    const err = f.reduce((a,r)=>a+Math.abs(r.esp-r.v30),0) / v30;
+    return { reg, cob: inv/(v30/30), vend: v30/esp, err, rojos: f.filter(r => semaforo(r).color === "rojo").length };
+  });
+  const reentrenar = filas.filter(x => x.err > ERROR_REENTRENO).map(x => x.reg);
+  botMsg(`<h3>Reporte mensual por región</h3>
+    <div class="tbl-wrap"><table><thead><tr><th>Región</th><th class="num">Cobertura</th><th class="num">% vendido de lo esperado</th><th class="num">Error del pronóstico</th><th class="num">En sobrestock</th></tr></thead><tbody>
+    ${filas.map(x => `<tr><td>${x.reg}</td><td class="num">${fmt(x.cob)} días</td><td class="num">${pct(x.vend)}</td><td class="num">${pct(x.err)}${x.err > ERROR_REENTRENO ? " ⚑" : ""}</td><td class="num">${x.rojos}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p>${reentrenar.length ? `⚑ El error supera el 10 % en <b>${reentrenar.join(", ")}</b>: se recomienda reentrenar el pronóstico con las ventas nuevas.` : "Ninguna región supera el 10 % de error."}</p>`,
+    { fuente: FUENTE, consulta:`error = Σ|ventas_esperadas − ventas_30d| / Σ ventas_30d   (por región)`,
+      chips: [chipEncargado("General"), chipMenu()] });
+}
+
+// Prompt 4 · Temporada (Buen Fin)
+function temporada(){
+  const filas = DB.map(r => {
+    const necesidad = r.nov + r.seg - r.inv;
+    let accion;
+    if (necesidad > 0){
+      const donante = DB.filter(x => x.sku === r.sku && x !== r && x.inv - x.nov - x.seg > necesidad).sort((a,b) => (b.inv-b.nov)-(a.inv-a.nov))[0];
+      accion = donante ? `Trasladar ${fmt(necesidad)} desde ${donante.region}` : `Comprar ${fmt(necesidad)}`;
+    } else if (r.inv > 3 * r.nov) accion = "Promocionar";
+    else accion = "Mantener";
+    return { r, accion };
+  }).filter(x => x.accion !== "Mantener");
+  botMsg(`<h3>Antes del Buen Fin: pronóstico de noviembre contra inventario</h3>
+    <div class="tbl-wrap"><table><thead><tr><th>Producto</th><th>Región</th><th class="num">Pronóstico nov</th><th class="num">Inventario</th><th>Conviene</th></tr></thead><tbody>
+    ${filas.map(({r,accion}) => `<tr><td>${nombre(r.sku)}</td><td>${r.region}</td><td class="num">${fmt(r.nov)}</td><td class="num">${fmt(r.inv)}</td><td>${accion}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p>Las combinaciones que no aparecen pueden mantenerse como están. Revisa los umbrales del semáforo antes de comprar.</p>`,
+    { fuente: FUENTE, consulta:`necesidad = pronostico_nov + inventario_seguridad − inventario`, chips:[chipMenu()] });
+}
+
+function glosario(term){
+  const G = {
+    cobertura: "<b>Días de cobertura:</b> cuántos días alcanza el inventario actual al ritmo de venta de los últimos 30 días. Fórmula: inventario ÷ (ventas 30 días ÷ 30).",
+    sobrestock: "<b>Sobrestock:</b> hay más inventario del que se vende. En SuavBot es cuando la cobertura supera el umbral de la región (90 días; 100 en Sureste).",
+    seguridad: "<b>Inventario de seguridad:</b> piezas extra que se guardan para cubrir variaciones de la demanda o retrasos de surtido.",
+    pedido: "<b>Pedido sugerido:</b> pronóstico − inventario actual + inventario de seguridad. Si sale negativo, la recomendación es no pedir.",
+    error: "<b>Error del pronóstico:</b> diferencia entre lo que dijo el modelo y lo que se vendió, dividida entre lo vendido. Si supera 10 %, se reentrena con las ventas nuevas.",
+    semaforo: semaforoTexto(),
+  };
+  const html = term && G[term] ? `<p>${G[term]}</p>` : `<h3>Indicadores clave</h3>${Object.values(G).map(t => `<p>${t}</p>`).join("")}`;
+  botMsg(html, { chips:[chipMenu()] });
+}
+function semaforoTexto(){
+  return `<b>Semáforo:</b> ${pill({color:"rojo",label:"Sobrestock"})} cobertura arriba del umbral de la región; ${pill({color:"amarillo",label:"Revisar"})} menos de 30 días (riesgo de faltante) o a 10 días del umbral; ${pill({color:"verde",label:"Sano"})} inventario equilibrado con la demanda.`;
+}
+
+function contacto(tema){
+  const e = ENCARGADOS[tema] ?? ENCARGADOS.General;
+  botMsg(`<p>Te comunico con la persona responsable:</p><p><b>${e.rol}</b><br><span style="user-select:all">${e.contacto}</span></p>
+    <p>También puedes escribirle por Microsoft Teams. Comparte tu pregunta y el corte de datos (${CORTE}) para que te respondan más rápido.</p>`,
+    { chips:[chipMenu()] });
+}
+
+function noDisponible(motivo, pregunta){
+  if (pregunta){ sinRespuesta.push(pregunta); $("#unanswered").innerHTML = `Preguntas sin respuesta en esta sesión: <b>${sinRespuesta.length}</b>`; }
+  botMsg(`<p>${motivo ? esc(motivo) + " " : ""}Por el momento no puedo realizar esta consulta. ¿Deseas regresar al menú o contactar a un encargado?</p>`,
+    { chips:[chipMenu(), chipEncargado("General")] });
+}
+function cierre(){
+  botMsg(`<p>¡Gracias por utilizar SuavBot! Espero que la información haya sido útil.</p>`, { chips:[{ label:"Nueva consulta", kind:"primary", run: menuPrincipal }] });
+}
+
+// ---------- Interpretación por palabras clave ----------
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ").trim();
+const SIN_PRODUCTO = {
+  P01:["mochila","mochilas","p01"], P02:["tenis","tennis","zapatilla","running","p02"], P03:["playera","playeras","camiseta","p03"],
+  P04:["chamarra","chamarras","rompevientos","chaqueta","p04"], P05:["jeans","jean","pantalon","mezclilla","p05"], P06:["sudadera","sudaderas","hoodie","capucha","p06"],
+};
+const SIN_REGION = {
+  Centro:["centro","cdmx","ciudad de mexico"], Norte:["norte","monterrey"], Occidente:["occidente","guadalajara"],
+  "Bajío":["bajio","leon","queretaro"], Sureste:["sureste","merida","cancun"],
+};
+const has = (t, words) => words.some(w => new RegExp(`(^| )${w}( |$)`).test(t));
+const hasStem = (t, stems) => stems.some(s => t.includes(s));
+
+function interpretar(raw){
+  const t = norm(raw);
+  if (!t) return;
+  const sku = Object.keys(SIN_PRODUCTO).find(k => has(t, SIN_PRODUCTO[k]));
+  const region = Object.keys(SIN_REGION).find(k => has(t, SIN_REGION[k]));
+  const mes = hasStem(t, ["noviembre"]) || has(t, ["nov"]) ? "nov" : hasStem(t, ["diciembre"]) || has(t, ["dic"]) ? "dic" : null;
+
+  // Completa parámetros de un flujo en curso
+  if (pendiente && (sku || region || mes) && !hasStem(t, ["menu","alerta","reporte"])){
+    if (sku) pendiente.sku = sku; if (region) pendiente.region = region; if (mes) pendiente.mes = mes;
+    return pedirParametros(pendiente.intent, pendiente);
+  }
+  pendiente = null;
+
+  if (hasStem(t, ["gracias","adios","hasta luego","eso es todo","terminar","bye"])) return cierre();
+  if (has(t, ["hola","buenos dias","buenas tardes","buenas noches","que tal"]) && t.split(" ").length <= 4) return bienvenida();
+  if (hasStem(t, ["menu","opciones","que puedes hacer"]) || (has(t, ["inicio","ayuda"]) && !sku && !region)) return menuPrincipal();
+  if (hasStem(t, ["encargado","contactar","humano","responsable","hablar con"])) return contacto(region ?? "General");
+  if (hasStem(t, ["semaforo","umbral"])) return botMsg(`<p>${semaforoTexto()}</p><p>Umbrales actuales: ${REGIONES.map(r => `${r} ${UMBRALES[r].sobrestock} días`).join(", ")}. Se revisan cada temporada.</p>`, { chips:[chipMenu()] });
+  if (has(t, ["que es","que son","que significa"]) || hasStem(t, ["definicion","indicador","como se calcula"])){
+    const term = hasStem(t,["cobertura"]) ? "cobertura" : hasStem(t,["sobrestock","sobre stock"]) ? "sobrestock" : hasStem(t,["seguridad"]) ? "seguridad" : hasStem(t,["pedido"]) ? "pedido" : hasStem(t,["error"]) ? "error" : null;
+    return glosario(term);
+  }
+  if (hasStem(t, ["por que"])) return explicar(sku, region);
+  if (hasStem(t, ["buen fin","temporada","hot sale","navidad","regreso a clases"])) return temporada();
+  if (hasStem(t, ["redistribu","traslad","mover","transferir"])) return redistribuir(sku, region);
+  if (hasStem(t, ["pedir","pedido","comprar","surtir","reabastec"])) return pedirParametros("pedido", { sku, region, mes });
+  if (hasStem(t, ["reporte","mensual","error del pronostico"])) return reporteMensual();
+  if (hasStem(t, ["alerta","del dia","urgente","notificacion"])) return alertasDelDia();
+  if (hasStem(t, ["promocion","promo","no se vende","vende menos","vende poco","rezago"])){
+    if (sku && region) return promocion(sku, region);
+    return sobrestock();
+  }
+  if (hasStem(t, ["sobrestock","sobre stock","exceso","sobreinventario"])) return sku && region ? detalle(sku, region) : sobrestock();
+  if (has(t, ["venta","ventas","vende","venden","vendio","vendido","vendemos"])) return ventasRegion(region);
+  if (sku && region) return detalle(sku, region);
+  if (sku) return productoTodas(sku);
+  if (region) return regionResumen(region);
+  if (hasStem(t, ["inventario","stock","existencia","cobertura","disponible","como esta","como va"])) return inventarioGlobal();
+
+  // Fuera de tema: responde lo básico y aclara que no es su función principal
+  if (hasStem(t, ["que hora","hora es"])) return botMsg(`<p>Son las ${new Date().toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})}. Te aviso que mi función principal es consultar el inventario de DanuStore.</p>`, { chips:[chipMenu()] });
+  if (hasStem(t, ["que dia","fecha"])) return botMsg(`<p>Hoy es ${new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}. Los datos que consulto tienen corte al ${CORTE}. Mi función principal es el inventario.</p>`, { chips:[chipMenu()] });
+  if (hasStem(t, ["quien eres","como te llamas","que eres"])) return botMsg(`<p>Soy SuavBot, el analista de inventarios de DanuStore. Consulto existencias, días de cobertura, sobrestock, ventas contra proyección y pedidos sugeridos. No atiendo clientes externos ni registro ventas.</p>`, { chips:[chipMenu()] });
+  if (hasStem(t, ["cliente","factura","devolucion","vender","registrar venta","publicacion","redes sociales","escribe","genera"])) return noDisponible("Eso está fuera de mi alcance en esta fase (atención a clientes, gestión de ventas y generación de contenido no son mis funciones).", raw);
+  noDisponible("Esa pregunta no forma parte de mi función principal o no la reconocí.", raw);
+}
+
+// ---------- Archivo adjunto (CSV) ----------
+$("#csv").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  userMsg(`Adjunté el archivo ${f.name}`);
+  const fr = new FileReader();
+  fr.onload = () => responder(() => cargarCSV(String(fr.result), f.name));
+  fr.readAsText(f);
+  e.target.value = "";
+});
+function cargarCSV(text, nombreArchivo){
+  const lineas = text.trim().split(/\r?\n/);
+  const cab = lineas.shift().split(",").map(s => norm(s).replace(/ /g,"_"));
+  const req = ["sku","producto","region","inventario","ventas_30d","ventas_esperadas","pronostico_nov","pronostico_dic","inventario_seguridad"];
+  const faltan = req.filter(c => !cab.includes(c));
+  if (faltan.length){
+    return botMsg(`<p>No pude leer ${esc(nombreArchivo)}: faltan las columnas <b>${faltan.join(", ")}</b>.</p><p>El archivo debe traer estas columnas separadas por comas:</p><div class="formula">${req.join(",")}</div>`, { chips:[chipMenu()] });
+  }
+  const idx = c => cab.indexOf(c), nuevos = [], prods = {}, errores = [];
+  lineas.forEach((l, i) => {
+    const v = l.split(",").map(s => s.trim());
+    if (v.length < cab.length) { errores.push(i + 2); return; }
+    const nums = ["inventario","ventas_30d","ventas_esperadas","pronostico_nov","pronostico_dic","inventario_seguridad"].map(c => Number(v[idx(c)]));
+    if (nums.some(n => !Number.isFinite(n) || n < 0)) { errores.push(i + 2); return; }
+    const region = REGIONES.find(r => norm(r) === norm(v[idx("region")]));
+    if (!region) { errores.push(i + 2); return; }
+    const sku = v[idx("sku")].toUpperCase();
+    prods[sku] = { nombre: v[idx("producto")], categoria: idx("categoria") >= 0 ? v[idx("categoria")] : "" };
+    nuevos.push({ sku, region, inv:nums[0], v30:nums[1], esp:nums[2], nov:nums[3], dic:nums[4], seg:nums[5] });
+  });
+  if (!nuevos.length) return botMsg(`<p>El archivo no tiene filas válidas. Revisa que las cifras sean números positivos y que la región sea una de: ${REGIONES.join(", ")}.</p>`, { chips:[chipMenu()] });
+  DB = nuevos;
+  Object.keys(PRODUCTOS).forEach(k => delete PRODUCTOS[k]);
+  Object.assign(PRODUCTOS, prods);
+  Object.keys(SIN_PRODUCTO).forEach(k => { if (!PRODUCTOS[k]) delete SIN_PRODUCTO[k]; });
+  Object.keys(PRODUCTOS).forEach(k => { SIN_PRODUCTO[k] = [norm(PRODUCTOS[k].nombre).split(" ")[0], k.toLowerCase(), ...(SIN_PRODUCTO[k] ?? [])]; });
+  FUENTE = `archivo ${nombreArchivo}`;
+  pintarFuente();
+  botMsg(`<p>Cargué <b>${nuevos.length}</b> registros de ${esc(nombreArchivo)}. A partir de ahora mis respuestas usan ese archivo como fuente.${errores.length ? ` Omití las filas ${errores.join(", ")} porque estaban incompletas o tenían cifras o regiones no válidas.` : ""}</p>`,
+    { chips:[{ label:"Ver alertas del día", kind:"accent", run: alertasDelDia }, chipMenu()] });
+}
+
+// ---------- Arranque ----------
+function pintarFuente(){
+  $("#dsInfo").innerHTML = `<b>${esc(FUENTE)}</b><br>Corte: ${CORTE} · ${DB.length} registros · ${Object.keys(PRODUCTOS).length} productos · ${REGIONES.length} regiones`;
+}
+function init(){
+  const menu = $("#menu");
+  MENU.forEach(m => { const b = document.createElement("button"); b.type = "button"; b.textContent = m.label;
+    b.addEventListener("click", () => { cerrarPanel(); userMsg(m.label); responder(m.run); }); menu.appendChild(b); });
+  const qs = $("#qs");
+  PREGUNTAS.forEach(q => { const b = document.createElement("button"); b.type = "button"; b.textContent = q;
+    b.addEventListener("click", () => { cerrarPanel(); enviar(q); }); qs.appendChild(b); });
+  const quick = $("#quick");
+  ["¿Cómo está la región Sureste?", ...PREGUNTAS.slice(1)].forEach(q => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = q;
+    b.addEventListener("click", () => enviar(q)); quick.appendChild(b); });
+  $("#legend").innerHTML = [["rojo","Sobrestock","más inventario del que se vende"],["amarillo","Revisar","cerca del umbral o riesgo de faltante"],["verde","Sano","equilibrado con la demanda"]]
+    .map(([c,l,d]) => `<span><i style="background:var(--${c==="rojo"?"red":c==="amarillo"?"yellow":"green"})"></i><span><b style="color:var(--on-navy)">${l}</b> · ${d}</span></span>`).join("");
+  pintarFuente();
+  bienvenida();
+}
+function enviar(text){ userMsg(text); responder(() => interpretar(text)); }
+$("#composer").addEventListener("submit", e => { e.preventDefault(); const v = $("#q").value.trim(); if (!v) return; $("#q").value = ""; enviar(v); });
+log.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("tr[data-sku]")) e.target.click(); });
+const side = $("#side"), toggle = $("#menuToggle");
+function cerrarPanel(){ side.classList.remove("open"); toggle.setAttribute("aria-expanded","false"); }
+toggle.addEventListener("click", () => { const o = side.classList.toggle("open"); toggle.setAttribute("aria-expanded", String(o)); });
+document.addEventListener("click", e => { if (side.classList.contains("open") && !side.contains(e.target) && e.target !== toggle) cerrarPanel(); });
+init();
+</script>
+
+</body>
+</html>
