@@ -16,6 +16,8 @@ Un solo notebook con los dos avances de la Etapa 5, **uno después del otro y si
 | Archivo | Qué es |
 |---|---|
 | `TI3002C_Etapa_5_Codigo_ML_Equipo_6_DanuStore.ipynb` | **Notebook unido**, ya ejecutado (con gráficas y tablas). Es el que se entrega. |
+| `TI3002C_Etapa_5_Codigo_ML_Equipo_6_DanuStore.py` | El mismo notebook en formato Python (`# %%` por celda, texto como comentarios). En Colab se corre con `%run TI3002C_Etapa_5_Codigo_ML_Equipo_6_DanuStore.py` o pegando cada bloque en una celda. |
+| `exportar_py.py` | Genera el `.py` a partir del notebook (cambia `!pip` por `pip` vía `subprocess` y muestra con `display()` las tablas que en el notebook salían solas). |
 | `unir_notebooks.py` | Script que genera el notebook unido a partir de los dos originales. |
 | `originales/Etapa_5_Clustering_Aldahir_Zarazua.ipynb` | Avance original de Aldahir (Parte A). |
 | `originales/Etapa_5_1_Supervisado_Javier_Padilla.ipynb` | Avance original de Javier (Parte B). |
