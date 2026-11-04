@@ -47,7 +47,7 @@ celdas.append(md(r"""# TI3002C · Etapa 5 — Código ML · DanuStore
 | **A. Clustering** | ¿Qué grupos de producto-región existen según su cobertura, precio y stock? | 910 producto-región (promedio de los 24 meses) | K-means vs Jerárquico (3 ajustes cada uno) | K-means C, k = 3 (silueta ≈ 0.352) |
 | **B. Clasificación** | ¿Qué nivel de sobrestock (Bajo, Medio, Alto, Crítico) tendrá cada producto-región en los próximos 3 meses? | 19,110 registros producto-región-mes | Árbol de Decisión vs Red Neuronal (3 divisiones) | Red Neuronal, partición 70/30 (F1 macro ≈ 0.818) |
 
-**Cómo ejecutar:** en Google Colab, *Entorno de ejecución → Ejecutar todas*. La sección 0 instala y carga las librerías de las dos partes, monta Google Drive y localiza los archivos de datos. Después, cada parte corre completa y en orden. Las variables de la Parte B (`df`, `X`, `Z`, `resultados`, `mejor`, …) **reutilizan nombres** de la Parte A, así que el notebook debe correrse **de arriba hacia abajo**; si se quiere repetir una celda de la Parte A después de correr la Parte B, primero hay que volver a correr la Parte A desde su inicio.
+**Cómo ejecutar:** en Google Colab, *Entorno de ejecución → Ejecutar todas*. La sección 0 instala y carga las librerías de las dos partes, monta Google Drive y localiza los archivos de datos. Después, cada parte corre completa y en orden. Las variables de la Parte B (`df`, `X`, `Z`, `datos`, `metricas`, `resultados`, `mejor`, `acciones`, …) **reutilizan nombres** de la Parte A, así que el notebook debe correrse **de arriba hacia abajo**; si se quiere repetir una celda de la Parte A después de correr la Parte B, primero hay que volver a correr la Parte A desde su inicio.
 
 **Archivos de datos** (carpeta del equipo en Drive):
 - `data_DanuStore_Equipo6_Mensual.csv` — 21,840 registros (7 regiones × 130 productos × 24 meses, 2024–2025). Lo usan las dos partes.
@@ -57,7 +57,7 @@ celdas.append(md(r"""# TI3002C · Etapa 5 — Código ML · DanuStore
 
 - **0.** Configuración común (librerías, Google Drive y datos)
 - **Parte A · Clustering (Aldahir):** A.2 Carga y preparación · A.3 Selección de variables · A.4 Estandarización · A.5 Hiperparámetros · A.6 K-means · A.7 Jerárquico · A.8 Comparación de los 6 ajustes · A.9 Comprobación de hiperparámetros · A.10 Interpretación de los clusters · A.11 Biplot · A.12 Aplicación al Objetivo 1 · A.13 Conclusiones
-- **Parte B · Clasificación (Javier):** B.2 Importación de datos · B.3 Exploración y selección de variables · B.4 Preprocesamiento · B.5 Hiperparámetros · B.6 Modelado · B.7 Evaluación · B.8 Matriz de acción · B.9 Mejor modelo · B.10 Demo · B.11 Anexo diario · B.12 Conclusiones
+- **Parte B · Clasificación (Javier):** B.2 Importación de datos · B.3 Exploración y selección de variables · B.4 Preprocesamiento · B.5 Hiperparámetros · B.6 Modelado · B.7 Evaluación · B.8 Predicción (demanda esperada × nivel pronosticado) · B.9 Mejor modelo · B.10 Demo · B.11 Anexo diario · B.12 Conclusiones
 - **Conclusiones generales del equipo** y **Referencias**"""))
 
 celdas.append(md(r"""# 0. Configuración común
@@ -68,6 +68,7 @@ Esta celda reúne lo que antes estaba repetido al inicio de cada notebook:
 - Importa **todas** las librerías de las dos partes.
 - Monta Google Drive y busca la carpeta de datos. Cada integrante tenía la carpeta con un nombre distinto (`DanuStore Equipo 6` y `Danu Store Equipo 6`), así que se prueban las dos. Fuera de Colab, se buscan los CSV junto al notebook.
 - Carga una sola vez la base mensual en `data_DanuStore_Mensual`; cada parte trabaja sobre su propia copia.
+- El formato de 3 decimales de las tablas de la Parte A se fija al inicio de la Parte A (A.2) y se restablece al inicio de la Parte B (B.2).
 - Define las constantes de la Parte B (`RANDOM_STATE`, `NIVELES`, `COLORES`). La Parte A usa `random_state=123` directamente en sus celdas, igual que en su avance."""))
 
 celdas.append(code(r"""!pip install adjustText -q
@@ -103,7 +104,6 @@ warnings.filterwarnings("ignore")
 sns.set_theme(style="whitegrid")
 pd.set_option("display.max_columns", 50)
 pd.set_option("display.max_colwidth", 120)
-pd.options.display.float_format = '{:.3f}'.format
 
 # Constantes de la Parte B
 RANDOM_STATE = 42
@@ -185,6 +185,8 @@ TEXTO_A = {  # correcciones de texto (ortografía y referencias a secciones) en 
     22: [("y a partir de ahí baja más despacio", "y a partir de ahí baja más despacio."),
          ("(  0.35)", "(≈ 0.35)") if "(  0.35)" in src(aldahir, 22) else ("( 0.35)", "(≈ 0.35)"),
          ("además, 3 grupos", "Además, 3 grupos"),
+         ("dan practicamente las mismas curvas", "dan prácticamente las mismas curvas"),
+         ("(de aprox 1,720", "(de aprox. 1,720"),
          ("por lo que trabaje con", "por lo que trabajé con"),
          ("(k = 9 y 10)", "(k = 9 y 10).")],
     23: [("# 7. Modelo 2: Agrupamiento jerarquico", "## A.7 Modelo 2: Agrupamiento jerárquico"),
@@ -206,7 +208,8 @@ TEXTO_A = {  # correcciones de texto (ortografía y referencias a secciones) en 
           "su grupo más pequeño tiene 48 producto-región, justo arriba del límite de 46.")],
     30: [("### 8.1 Comparación visual de las métricas", "### A.8.1 Comparación visual de las métricas"),
          ("ver de forma mas clara cual ajuste fue mejor, grafique", "ver de forma más clara cuál ajuste fue mejor, grafiqué"),
-         ("y despues como cambian con distinto numero de grupos", "y después cómo cambian con distinto número de grupos")],
+         ("y despues como cambian con distinto numero de grupos", "y después cómo cambian con distinto número de grupos"),
+         ("(lineas)", "(líneas)")],
     32: [("**Lo que muestran las graficas:**", "**Lo que muestran las gráficas:**"),
          ("(naranja), la diferencia", "(naranja); la diferencia"),
          ("**Lineas por número de grupos:** las lineas continuas", "**Líneas por número de grupos:** las líneas continuas"),
@@ -220,6 +223,7 @@ TEXTO_A = {  # correcciones de texto (ortografía y referencias a secciones) en 
           "ajuste C. Para comparar dos agrupaciones utilicé el **Adjusted Rand Index (ARI)**: 1 significa que son idénticas.")],
     34: [("(ARI arriba de 0.98 con todas las semillas), osea sin importar", "(ARI arriba de 0.98 con todas las semillas), o sea, sin importar"),
          ("forman practicamente", "forman prácticamente"),
+         ("es el unico que da", "es el único que da"),
          ("y además es el de mayor silueta por lo que", "y además es el de mayor silueta, por lo que"),
          ("(`init='k-means++'`, `n_init=50`)**", "(`init='k-means++'`, `n_init=50`)**."),
          ("### 9.2 ¿K-means y el jerárquico encuentran los mismos grupos?", "### A.9.2 ¿K-means y el jerárquico encuentran los mismos grupos?")],
@@ -296,6 +300,7 @@ TEXTO_A = {  # correcciones de texto (ortografía y referencias a secciones) en 
 CAMBIOS_CODIGO_A = {
     # La base ya se cargó en la sección 0 (una sola lectura para las dos partes)
     6: [("df_mensual = pd.read_csv('/content/drive/MyDrive/Danu Store Equipo 6/data_DanuStore_Equipo6_Mensual.csv')",
+         "pd.options.display.float_format = '{:.3f}'.format   # formato de 3 decimales de la Parte A\n"
          "df_mensual = data_DanuStore_Mensual.copy()   # cargada en la sección 0")],
     # Se parte de la tabla de K-means para que la celda se pueda volver a correr sin duplicar filas
     24: [("for nombre, params in ajustes_jerarquico.items():",
@@ -348,7 +353,8 @@ TEXTO_B = {
     10: [("### 3.3 Hallazgo: El indicador de stock que utiliza DanuStore NO detecta el sobrestock real.",
           "### B.3.3 Hallazgo: el indicador de stock que utiliza DanuStore NO detecta el sobrestock real"),
          ("Por eso mismo, lo comparo", "Por eso, lo comparo")],
-    12: [("sobreestima la demanda real apróximadamente unas 6 veces", "sobreestima la demanda real aproximadamente unas 6 veces")],
+    12: [("sobreestima la demanda real apróximadamente unas 6 veces", "sobreestima la demanda real aproximadamente unas 6 veces"),
+         ("**Es de aquí, que nace la necesidad de hacer un modelo.**", "**De aquí nace la necesidad de hacer un modelo.**")],
     13: [("### 3.4 ¿Número de Clases? Complemento con K-Means.", "### B.3.4 ¿Número de clases? Complemento con K-Means"),
          ("propuse de inicio 4 classes", "propuse de inicio 4 clases"),
          ("NOTA: No es uno de los modelos evaluados, solo un complemento.",
@@ -359,22 +365,25 @@ TEXTO_B = {
          ("como los diferencias si ambos son \"Alto\".", "¿cómo los diferencias si ambos son \"Alto\"?")],
     16: [("### 3.5 Variable objetivo", "### B.3.5 Variable objetivo")],
     18: [("Como se puede observar, las cuatro clases, en este caso también cuartiles, quedan balanceados, con un promedio de 25.25 % entre clases.",
-          "Como se puede observar, las cuatro clases (cuartiles) quedan balanceadas: cada una tiene entre 24% y 26% de los registros.")],
+          "Como se puede observar, las cuatro clases (cuartiles) quedan balanceadas: cada una tiene entre 23% y 28% de los registros (los cortes son los cuartiles de los 21,840 registros; al promediar el trimestre y descartar los últimos 3 meses de cada serie, las proporciones cambian un poco).")],
     19: [("### 3.6 Correlaciones", "### B.3.6 Correlaciones")],
     21: [("refuerza el hallazgo de la sección 3.3.", "refuerza el hallazgo de la sección B.3.3 (y coincide con el cluster 0 de la Parte A).")],
     22: [("### 3.7 Multicolinealidad (VIF)", "### B.3.7 Multicolinealidad (VIF)"),
          ("La evaluo de acuerdo", "La evalúo de acuerdo")],
+    24: [("Como decisión final, decido dejar de incluir la variable `stock` (VIF ≈ 65,",
+          "Como decisión final, dejo de incluir la variable `stock` (VIF ≈ 64.5,")],
     25: [("### 3.8 Variables categóricas", "### B.3.8 Variables categóricas")],
     27: [("### 3.9 Variables finales", "### B.3.9 Variables finales")],
     29: [("## 4. Preprocesamiento", "## B.4 Preprocesamiento"),
          ("| `StandardScaler` **úncamente en la Red Neuronal**, dentro. | La MLP aprende con descenso de gradiente y es sensible a la escala. El árbol, al dividor por umbrales,",
           "| `StandardScaler` **únicamente en la Red Neuronal**, dentro de un `Pipeline`. | La MLP aprende con descenso de gradiente y es sensible a la escala. El árbol, al dividir por umbrales,"),
-         ("| Cuartiles (25% por clase)` |", "| Cuartiles (25% por clase) |")],
+         ("| Cuartiles (25% por clase)` |", "| Cuartiles (25% por clase) |"),
+         ("| VIF ≈ 66 → ≈ 1 |", "| VIF ≈ 64.5 → ≈ 1 |")],
     31: [("## 5. Hiperparámetros: qué controlan y por qué estos valores.", "## B.5 Hiperparámetros: qué controlan y por qué estos valores"),
          ("### 5.1 Árbol de Decisión", "### B.5.1 Árbol de Decisión"),
          ("arriba de 12 solo crece la brecha (ver 5.4)", "arriba de 12 solo crece la brecha (ver B.5.4)"),
          ("### 5.2 Red Neuronal (MLP)", "### B.5.2 Red Neuronal (MLP)"),
-         ("Entre 1 y 3 veces las ~23 entradas", "De ≈ 0.7 a ≈ 3 veces las 22 entradas"),
+         ("Entre 1 y 3 veces las ~23 entradas", "De ≈ 0.7 a ≈ 4.5 veces las 22 entradas (4 numéricas + 6 de región + 12 de subcategoría)"),
          ("### 5.3 Comparación justa entre los dos modelos", "### B.5.3 Comparación justa entre los dos modelos")],
     32: [("### 5.4 Curvas de validación", "### B.5.4 Curvas de validación")],
     34: [("Esto pasa con un árbol poco profundo(`min_samples_leaf` muy grande, por ejemplo).",
@@ -408,7 +417,12 @@ TEXTO_B = {
           "## B.11 Anexo: consistencia del esquema con datos diarios (muestra de 100k transacciones)"),
          ("se descartan porque describen la transacción, no el inventario.",
           "se descartan porque describen la transacción, no el inventario.\n- La base diaria pesa ≈ 750 MB, así que solo se leen las primeras 100,000 filas. Si el archivo no está en la carpeta de datos, la celda avisa y se omite (el resto del notebook no depende de ella).")],
-    72: [("## 12. Conclusiones", "## B.12 Conclusiones de la Parte B")],
+    72: [("## 12. Conclusiones", "## B.12 Conclusiones de la Parte B"),
+         ("y entre divisiones la diferencia es menor a 0.5 pts, por lo que el resultado es estable.\n\n\n",
+          "y entre divisiones la diferencia es de ≈ 0.5 pts, por lo que el resultado es estable.\n\n"),
+         ("(VIF ≈ 65 → ≈ 1)", "(VIF ≈ 64.5 → ≈ 1)"),
+         ("Y ningún error es de más de un nivel, sino que solo con niveles vecinos.",
+          "Además, ningún error es de más de un nivel: el modelo solo confunde niveles vecinos.")],
 }
 
 CAMBIOS_CODIGO_B = {
@@ -460,7 +474,7 @@ Las dos partes se hicieron por separado y con preguntas distintas, pero llegan a
 | Desempeño | Silueta ≈ 0.352 · Davies-Bouldin ≈ 1.03 (vs 0.328 del jerárquico ward) | F1 macro ≈ 0.818 · AUC ≈ 0.955 · F1 ≈ 0.837 en meses futuros |
 
 - **El sobrestock es general.** En la Parte A ningún cluster llega a una cobertura saludable (menos de 90 días); en la Parte B se vende en promedio solo el 15.7% de lo esperado y apenas el 2.9% de los registros tiene 3 meses de inventario o menos.
-- **La región es lo que más pesa.** En la Parte A, CDMX, Monterrey y Guadalajara forman el cluster de mejor rotación (0) y Bajío, Noroeste, Sur y Sureste el de sobrestock severo (2). En la Parte B, la región es la variable con mayor Chi² y la regla "solo región" ya acierta el 73%.
+- **La región es lo que más pesa.** En la Parte A, CDMX, Monterrey y Guadalajara forman el cluster de mejor rotación (0) y Bajío, Noroeste, Sur y Sureste el de sobrestock severo (2). En la Parte B, la región es la variable con mayor Chi² y la regla "solo región" ya acierta cerca del 74%.
 - **El indicador actual no sirve.** La Parte B muestra que `percentage` no detecta el sobrestock real porque el pronóstico de demanda está inflado unas 6 veces; la Parte A muestra que el problema no es cuánto stock hay, sino cuánto hay **comparado con lo que se vende**.
 - **Cómo se complementan:** la Parte A dice **qué estrategia** necesita cada producto-región (venta cruzada, descuentos y traspasos para los productos caros, o liquidación) y cuánto dinero está detenido en cada grupo; la Parte B dice **cuándo actuar**, porque anticipa con 3 meses de ventaja el nivel de sobrestock de cada producto-región.""")
 

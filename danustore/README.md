@@ -43,10 +43,10 @@ Las celdas de código son las de cada integrante, en su orden original. Solo se 
 | A.2 Carga | `df_mensual = data_DanuStore_Mensual.copy()` en lugar de leer el CSV otra vez | La base ya se cargó en la sección 0 |
 | A.7 Jerárquico | La celda arranca de `resultados_kmeans.to_dict('records')` | Antes, volver a correr la celda duplicaba filas o fallaba |
 | A.10 Interpretación | Estado del cluster 1 = `Sobrestock (precio alto)` | Coincide con su nombre (`1 - Sobrestock (precio alto)`) |
-| B.2 Importación | Se quita la lectura de los CSV y se restablece `display.float_format` | La base ya está cargada; los 3 decimales de la Parte A ocultaban los p-valores del Chi² |
+| A.2 y B.2 | El formato de 3 decimales (`display.float_format`) se fija al inicio de la Parte A y se restablece al inicio de la Parte B; en B.2 se quita la lectura de los CSV | Cada parte conserva su formato original (los 3 decimales de la Parte A ocultaban los p-valores del Chi²); la base ya está cargada |
 | B.11 Anexo diario | La base diaria se lee dentro del anexo y solo si existe el archivo | Pesa ≈ 750 MB y solo la usa el anexo |
 
-Además, se renumeraron los encabezados con prefijo **A.** y **B.** (y sus referencias internas), se corrigieron faltas de ortografía en el texto, se agregó la portada, la sección 0, las conclusiones generales y dos referencias (Rousseeuw, 1987; Hubert y Arabie, 1985).
+Además, se renumeraron los encabezados con prefijo **A.** y **B.** (y sus referencias internas), se corrigieron faltas de ortografía en el texto, se agregó la portada, la sección 0, las conclusiones generales y dos referencias (Rousseeuw, 1987; Hubert y Arabie, 1985). También se corrigieron cifras mal citadas en el texto (VIF de `stock` ≈ 64.5, balance de clases entre 23% y 28%, 22 entradas de la Red Neuronal).
 
 Al ejecutar el notebook unido con los datos reales, **todas las métricas coinciden con las de los avances originales** (silueta 0.352, ARI 0.656, F1 de la MLP 70/30 = 0.8179, F1 temporal 0.8374, etc.).
 
