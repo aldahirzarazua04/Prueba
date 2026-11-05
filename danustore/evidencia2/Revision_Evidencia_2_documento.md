@@ -107,7 +107,7 @@ Las dos son correctas, pero un lector puede verlas como contradictorias.
 
 ### 2.6 "9 predicciones correctas por cada 10" (sección 2.3, Javier)
 
-Esa cifra sale de una muestra de solo 10 ejemplos (B.10.1). El acierto real en el conjunto de prueba es 81.6%, es decir, ≈ 8 de cada 10.
+Esa cifra sale de una muestra de solo 10 ejemplos (B.10.1). En el notebook (B.10.1) se agregó la aclaración de que en esa muestra acierta 9 de 10 y en todo el conjunto de prueba 81.6%. El acierto real en el conjunto de prueba es 81.6%, es decir, ≈ 8 de cada 10.
 
 **Precisión (solo referencia):** "el modelo acertó en el 81.6% de los casos de prueba (en una muestra de 10 ejemplos acertó 9) y, cuando falló, solo confundió niveles vecinos".
 
