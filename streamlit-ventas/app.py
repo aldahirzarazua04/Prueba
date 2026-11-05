@@ -1,8 +1,13 @@
-"""Actividad 1: dashboard de ventas diarias con Streamlit.
+"""Activity 1 starter: a deliberately notebook-style Streamlit app.
 
-Ruta del CSV: en el kit los datos viven en ../../data/sales_daily.csv.
-En este repositorio el CSV está junto a app.py, por eso se usa
-Path(__file__).parent / "sales_daily.csv".
+Goal (30 min): run it, finish the TODOs, push it to GitHub and deploy it
+on Streamlit Community Cloud. Everything is in ONE file on purpose:
+Activity 2 refactors it into modules.
+
+Run from the kit root:   streamlit run session1/activity1_starter/app.py
+
+When you move this app to YOUR OWN repo: copy data/sales_daily.csv next to
+app.py and change DATA to Path(__file__).parent / "sales_daily.csv".
 """
 from pathlib import Path
 
@@ -10,53 +15,42 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-DATA_PATH = Path(__file__).resolve().parent / "sales_daily.csv"
+DATA = Path(__file__).parent / "sales_daily.csv"
 
-st.set_page_config(page_title="Ventas diarias", layout="wide")
+st.set_page_config(page_title="Sales Explorer", layout="wide")
+st.title("Sales Explorer")
 
+df = pd.read_csv(DATA, parse_dates=["date"])
 
-@st.cache_data
-def load_sales(path: Path) -> pd.DataFrame:
-    return pd.read_csv(path, parse_dates=["date"])
+# TODO 1: region filter
+all_regions = sorted(df["region"].unique())
+regions = st.sidebar.multiselect("Region", all_regions, default=all_regions)
 
+# TODO 2: category filter
+all_categories = sorted(df["category"].unique())
+categories = st.sidebar.multiselect("Category", all_categories, default=all_categories)
 
-df = load_sales(DATA_PATH)
-
-st.title("Ventas diarias")
-
-# --- Filtros -----------------------------------------------------------------
-st.sidebar.header("Filtros")
-regions = sorted(df["region"].unique())
-categories = sorted(df["category"].unique())
-sel_regions = st.sidebar.multiselect("Región", regions, default=regions)
-sel_categories = st.sidebar.multiselect("Categoría", categories, default=categories)
-
-filtered = df[df["region"].isin(sel_regions) & df["category"].isin(sel_categories)]
-
-if filtered.empty:
-    st.warning("No hay datos para los filtros seleccionados.")
+df = df[df["region"].isin(regions) & df["category"].isin(categories)]
+if df.empty:
+    st.warning("No data for this selection. Pick at least one region and one category.")
     st.stop()
 
-# --- KPIs --------------------------------------------------------------------
-k1, k2, k3 = st.columns(3)
-k1.metric("Unidades", f"{int(filtered['units'].sum()):,}")
-k2.metric("Ingresos", f"${filtered['revenue'].sum():,.0f}")
-k3.metric("SKUs", filtered["sku"].nunique())
+# TODO 3: KPI cards
+c1, c2, c3 = st.columns(3)
+c1.metric("Units", f"{df['units'].sum():,}")
+c2.metric("Revenue", f"${df['revenue'].sum():,.0f}")
+c3.metric("SKUs", df["sku"].nunique())
 
-# --- Gráfica 1: unidades diarias ---------------------------------------------
-daily = filtered.groupby("date", as_index=False)["units"].sum()
-fig_daily = px.line(daily, x="date", y="units", title="Unidades diarias",
-                    labels={"date": "Fecha", "units": "Unidades"})
-st.plotly_chart(fig_daily, width="stretch")
+daily = df.groupby("date", as_index=False)["units"].sum()
+fig = px.line(daily, x="date", y="units", title="Daily units")
+st.plotly_chart(fig, width="stretch")
 
-# --- Gráfica 2: top 10 SKUs por ingresos -------------------------------------
-top = (filtered.groupby("sku", as_index=False)["revenue"].sum()
+# TODO 4: top 10 SKUs by revenue
+top = (df.groupby("sku", as_index=False)["revenue"].sum()
        .nlargest(10, "revenue").sort_values("revenue"))
-fig_top = px.bar(top, x="revenue", y="sku", orientation="h",
-                 title="Top 10 SKUs por ingresos",
-                 labels={"revenue": "Ingresos", "sku": "SKU"})
+fig_top = px.bar(top, x="revenue", y="sku", orientation="h", title="Top 10 SKUs by revenue")
 st.plotly_chart(fig_top, width="stretch")
 
-# --- Opcional: filas filtradas -----------------------------------------------
-with st.expander(f"Ver filas filtradas ({len(filtered):,})"):
-    st.dataframe(filtered, width="stretch", hide_index=True)
+# TODO 5 (stretch): filtered rows
+with st.expander(f"Show filtered rows ({len(df):,})"):
+    st.dataframe(df, width="stretch", hide_index=True)
