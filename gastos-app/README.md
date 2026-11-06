@@ -3,8 +3,14 @@
 Una app para registrar gastos desde el iPhone que guarda todo en un archivo de **Google Sheets** en tu Drive:
 
 - **Una pestaña por mes** (`Octubre 2026`, `Noviembre 2026`, …). Se crea sola con el primer gasto del mes.
-- **Pestaña `Resumen`**: total de cada mes por categoría, presupuesto contra gasto real, KPIs y una gráfica.
-- **Pestaña `Config`**: tus categorías (con emoji), presupuesto mensual y métodos de pago.
+- **Pestaña `Resumen`**: gastos e inversiones de cada mes por categoría, presupuesto contra gasto real, KPIs y una gráfica.
+- **Pestaña `Config`**: categorías (con emoji, presupuesto y tipo *Gasto* o *Inversión*), métodos de pago y tarjetas de crédito.
+- **Tarjetas de crédito** con día de corte, día límite de pago y límite: cada compra calcula cuándo se paga, y la app
+  muestra cuánto pagar, antes de qué fecha, el próximo corte y tu crédito disponible.
+- **Meses sin intereses**: registras el precio total y eliges 3, 6, 9, 12, 18 o 24 meses. Cada pago mensual queda en su
+  mes (el primero en el mes de la compra) y ves cuánto te falta por pagar de cada compra.
+- **Inversiones y ahorro**: las categorías de tipo *Inversión* no cuentan como gasto ni consumen tu presupuesto; se
+  suman aparte.
 - **App web** con estilo iOS (modo claro y oscuro) que se instala en la pantalla de inicio.
 - **Atajo de Siri** (“Oye Siri, registrar gasto”) y registro **automático al pagar con Apple Pay**.
 
@@ -78,7 +84,8 @@ En la app **Atajos** → **+** → agrega estas acciones en orden:
      | `monto` | Número | *Entrada proporcionada* (paso 1) |
      | `categoria` | Texto | *Elemento seleccionado* (paso 3) |
      | `descripcion` | Texto | *Entrada proporcionada* (paso 4) |
-     | `metodo` | Texto | `Tarjeta` (opcional) |
+     | `metodo` | Texto | nombre de tu tarjeta, p. ej. `BBVA Azul`, o `Efectivo` (opcional) |
+     | `msi` | Número | meses sin intereses, p. ej. `6` (opcional; vacío = de contado) |
 
 6. **Obtener valor del diccionario**: clave `mensaje`
 7. **Mostrar notificación**: *Valor del diccionario*

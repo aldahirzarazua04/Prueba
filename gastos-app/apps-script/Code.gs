@@ -3,7 +3,9 @@
  *
  * - Crea (una sola vez) el archivo "Control de Gastos" en tu Google Drive.
  * - Agrega una pestaña por mes ("Octubre 2026", "Noviembre 2026", ...).
- * - Mantiene una pestaña "Resumen" con el total de cada mes por categoría.
+ * - Mantiene una pestaña "Resumen" con gastos e inversiones de cada mes por categoría.
+ * - Tarjetas de crédito con día de corte y de pago; cada compra calcula cuándo se paga.
+ * - Compras a meses sin intereses: un pago por mes en las pestañas correspondientes.
  * - Sirve la web app (Index.html) y un endpoint JSON para el Atajo de iPhone.
  *
  * Todas las llamadas exigen el TOKEN que genera setup(); sin él no se lee ni se escribe nada.
@@ -18,28 +20,37 @@ const CONFIG = {
   CONFIG_SHEET: 'Config',
   ACCENT: '#4f46e5',
   ACCENT_SOFT: '#eef2ff',
+  SCHEMA: '2',
 };
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
   'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
-const HEADERS = ['Fecha', 'Descripción', 'Categoría', 'Monto', 'Método', 'Notas', 'ID'];
-const ID_COL = 7;
+const HEADERS = ['Fecha', 'Descripción', 'Categoría', 'Monto', 'Método', 'Tipo', 'MSI', 'Pagar el', 'Notas', 'ID', 'Plan'];
+const COL = { DATE: 1, DESC: 2, CAT: 3, AMOUNT: 4, METHOD: 5, TYPE: 6, MSI: 7, DUE: 8, NOTES: 9, ID: 10, PLAN: 11 };
+const VISIBLE_COLS = 9;   // A:I visibles; J (ID) y K (Plan) ocultas
+const PANEL_COL = 13;     // Panel lateral en M:P
 
-// Emoji | Categoría | Presupuesto mensual (editable después en la pestaña Config).
+const TYPE_EXPENSE = 'Gasto';
+const TYPE_INVEST = 'Inversión';
+const MSI_OPTIONS = [3, 6, 9, 12, 18, 24];
+
+// Emoji | Categoría | Presupuesto mensual | Tipo (editable después en la pestaña Config).
 const DEFAULT_CATEGORIES = [
-  ['🍔', 'Comida', 4000],
-  ['🛒', 'Súper', 3000],
-  ['🚗', 'Transporte', 2000],
-  ['🏠', 'Vivienda', 8000],
-  ['💡', 'Servicios', 1500],
-  ['📱', 'Suscripciones', 500],
-  ['💊', 'Salud', 1000],
-  ['🎉', 'Ocio', 1500],
-  ['🛍️', 'Compras', 2000],
-  ['📦', 'Otros', 1000],
+  ['🍔', 'Comida', 4000, TYPE_EXPENSE],
+  ['🛒', 'Súper', 3000, TYPE_EXPENSE],
+  ['🚗', 'Transporte', 2000, TYPE_EXPENSE],
+  ['🏠', 'Vivienda', 8000, TYPE_EXPENSE],
+  ['💡', 'Servicios', 1500, TYPE_EXPENSE],
+  ['📱', 'Suscripciones', 500, TYPE_EXPENSE],
+  ['💊', 'Salud', 1000, TYPE_EXPENSE],
+  ['🎉', 'Ocio', 1500, TYPE_EXPENSE],
+  ['🛍️', 'Compras', 2000, TYPE_EXPENSE],
+  ['📦', 'Otros', 1000, TYPE_EXPENSE],
+  ['📈', 'Inversión', 0, TYPE_INVEST],
+  ['🐷', 'Ahorro', 0, TYPE_INVEST],
 ];
-const DEFAULT_METHODS = ['Tarjeta', 'Efectivo', 'Transferencia'];
+const DEFAULT_METHODS = ['Efectivo', 'Débito', 'Transferencia'];
 
 /* ------------------------------------------------------------------ */
 /* Funciones que ejecutas tú desde el editor                           */
@@ -53,7 +64,8 @@ function setup() {
   }
   const ss = getSpreadsheet_();
   const now = new Date();
-  getMonthSheet_(ss, now.getFullYear(), now.getMonth(), true);
+  ensureMonthSheet_(ss, now.getFullYear(), now.getMonth(), getConfig_(ss));
+  rebuildSummary_(ss);
   Logger.log('✅ Listo. Archivo: %s', ss.getUrl());
   showLinks();
 }
@@ -67,16 +79,19 @@ function showLinks() {
     Logger.log('Token: %s', token);
     return;
   }
+  if (/\/dev$/.test(url)) {
+    Logger.log('⚠️ Este enlace termina en /dev y no sirve en el iPhone. Copia la URL que termina en /exec ' +
+      'desde Implementar → Gestionar implementaciones y agrégale ?k=%s', token);
+  }
   Logger.log('📱 App para el iPhone (ábrela en Safari y "Agregar a inicio"):\n%s?k=%s', url, token);
   Logger.log('⚡ URL para el Atajo (POST JSON): %s', url);
   Logger.log('🔑 Token para el Atajo: %s', token);
 }
 
-/** Reconstruye Resumen y el panel de categorías de cada mes (úsalo si cambiaste categorías en Config). */
+/** Reconstruye Resumen y los paneles de cada mes (úsalo si cambiaste categorías o tarjetas en Config). */
 function rebuildSummary() {
   const ss = getSpreadsheet_();
-  const cats = getCategories_(ss);
-  listMonthSheets_(ss).forEach(function (ms) { writePanel_(ms.sheet, cats); });
+  refreshMonthSheets_(ss, getConfig_(ss));
   rebuildSummary_(ss);
 }
 
@@ -113,9 +128,9 @@ function doGet(e) {
 
 /**
  * Endpoint del Atajo. Cuerpo JSON:
- * { "token": "...", "monto": 120.5, "categoria": "Comida", "descripcion": "Tacos",
- *   "metodo": "Tarjeta", "notas": "", "fecha": "2026-10-26" }
- * También acepta los nombres en inglés (amount, category, description, method, notes, date).
+ * { "token": "...", "monto": 1200, "categoria": "Ocio", "descripcion": "Boletos concierto",
+ *   "metodo": "BBVA", "msi": 6, "notas": "", "fecha": "2026-11-06" }
+ * También acepta los nombres en inglés (amount, category, description, method, months, notes, date).
  */
 function doPost(e) {
   try {
@@ -130,18 +145,23 @@ function doPost(e) {
       amount: pick_(p.monto, p.amount),
       category: pick_(p.categoria, p.category),
       description: pick_(p.descripcion, p.description, p.comercio, p.merchant),
-      method: pick_(p.metodo, p.method),
+      method: pick_(p.metodo, p.method, p.tarjeta, p.card),
+      msi: pick_(p.msi, p.meses, p.months),
       notes: pick_(p.notas, p.notes),
       date: pick_(p.fecha, p.date),
     });
-    const month = monthData_(getSpreadsheet_(), saved.y, saved.m);
-    return json_({
-      ok: true,
-      mensaje: '✅ ' + money_(saved.amount) + ' en ' + saved.category +
-        '\nTotal de ' + month.label + ': ' + money_(month.total),
-      total_mes: month.total,
-      presupuesto_mes: month.budget,
-    });
+    const ss = getSpreadsheet_();
+    const cfg = getConfig_(ss);
+    const sh = getMonthSheet_(ss, saved.y, saved.m);
+    const month = monthFrom_(cfg, sh ? readMonth_(sh, ymKey_(saved.y, saved.m)) : [], saved.y, saved.m);
+
+    let msg = saved.n > 1
+      ? '✅ ' + money_(saved.amount) + ' a ' + saved.n + ' MSI (' + money_(saved.monthly) + '/mes) en ' + saved.category
+      : '✅ ' + money_(saved.amount) + ' en ' + saved.category;
+    if (saved.type === TYPE_INVEST) msg += ' (inversión)';
+    if (saved.due) msg += '\n💳 Se paga el ' + shortDate_(saved.due);
+    msg += '\nGastado en ' + month.label + ': ' + money_(month.total);
+    return json_({ ok: true, mensaje: msg, total_mes: month.total, invertido_mes: month.invested, pagar_el: saved.due });
   } catch (err) {
     return json_({ ok: false, mensaje: '⚠️ ' + err.message });
   }
@@ -154,51 +174,118 @@ function doPost(e) {
 function api_bootstrap(k) {
   auth_(k);
   const ss = getSpreadsheet_();
+  const cfg = getConfig_(ss);
   const now = new Date();
-  return {
-    categories: getCategories_(ss),
-    methods: getMethods_(ss),
+  return Object.assign({
+    categories: cfg.categories,
+    methods: cfg.methods,
+    cards: cfg.cards,
     currency: CONFIG.CURRENCY,
     sheetUrl: ss.getUrl(),
-    month: monthData_(ss, now.getFullYear(), now.getMonth()),
-    summary: summaryData_(ss),
-  };
+    msiOptions: MSI_OPTIONS,
+  }, bundle_(ss, cfg, now.getFullYear(), now.getMonth()));
 }
 
 function api_add(k, expense) {
   auth_(k);
   const saved = addExpense_(expense || {});
   const ss = getSpreadsheet_();
-  return { month: monthData_(ss, saved.y, saved.m), summary: summaryData_(ss) };
+  return bundle_(ss, getConfig_(ss), saved.y, saved.m);
 }
 
 function api_month(k, ym) {
   auth_(k);
   const p = parseYm_(ym);
-  return monthData_(getSpreadsheet_(), p.y, p.m);
+  const ss = getSpreadsheet_();
+  const sh = getMonthSheet_(ss, p.y, p.m);
+  return monthFrom_(getConfig_(ss), sh ? readMonth_(sh, ym) : [], p.y, p.m);
 }
 
-function api_delete(k, ym, id) {
+/** Borra un gasto. Con all=true y si es parte de un plan a meses, borra todos sus pagos. */
+function api_delete(k, ym, id, all) {
   auth_(k);
   const p = parseYm_(ym);
   const ss = getSpreadsheet_();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const sh = getMonthSheet_(ss, p.y, p.m, false);
-    if (sh) {
-      const last = lastRowInCol_(sh, ID_COL);
-      if (last > 1) {
-        const ids = sh.getRange(2, ID_COL, last - 1, 1).getValues();
-        const idx = ids.findIndex(function (r) { return String(r[0]) === String(id); });
-        // Solo se borran las celdas A:G para no mover el panel lateral de categorías.
-        if (idx >= 0) sh.getRange(idx + 2, 1, 1, HEADERS.length).deleteCells(SpreadsheetApp.Dimension.ROWS);
-      }
+    const sh = getMonthSheet_(ss, p.y, p.m);
+    const row = sh ? findRow_(sh, id) : null;
+    if (row && all && row.plan) {
+      listMonthSheets_(ss).forEach(function (ms) {
+        deleteRowsWhere_(ms.sheet, function (r) { return String(r[COL.PLAN - 1]) === row.plan; });
+      });
+    } else if (row) {
+      deleteRowsWhere_(sh, function (r) { return String(r[COL.ID - 1]) === String(id); });
     }
   } finally {
     lock.releaseLock();
   }
-  return { month: monthData_(ss, p.y, p.m), summary: summaryData_(ss) };
+  return bundle_(ss, getConfig_(ss), p.y, p.m);
+}
+
+/** Agrega o actualiza una tarjeta de crédito (por nombre). */
+function api_saveCard(k, card) {
+  auth_(k);
+  card = card || {};
+  const name = safeText_(card.name, 30);
+  const cutDay = parseInt(card.cutDay, 10);
+  const payDay = parseInt(card.payDay, 10);
+  const limit = card.limit === '' || card.limit == null ? 0 : parseAmount_(card.limit);
+  if (!name) throw new Error('Escribe el nombre de la tarjeta');
+  if (!(cutDay >= 1 && cutDay <= 31)) throw new Error('El día de corte debe ser del 1 al 31');
+  if (!(payDay >= 1 && payDay <= 31)) throw new Error('El día de pago debe ser del 1 al 31');
+  if (!(limit >= 0)) throw new Error('Límite inválido');
+
+  const ss = getSpreadsheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET);
+    const last = lastRowInCol_(sh, 8);
+    const names = last > 1 ? sh.getRange(2, 8, last - 1, 1).getValues() : [];
+    const idx = names.findIndex(function (r) { return String(r[0]).trim().toLowerCase() === name.toLowerCase(); });
+    const row = idx >= 0 ? idx + 2 : Math.max(last, 1) + 1;
+    sh.getRange(row, 8, 1, 4).setValues([[name, cutDay, payDay, limit]]);
+    SpreadsheetApp.flush();
+    refreshMonthSheets_(ss, getConfig_(ss));
+  } finally {
+    lock.releaseLock();
+  }
+  return api_bootstrap(k);
+}
+
+function api_removeCard(k, name) {
+  auth_(k);
+  const ss = getSpreadsheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET);
+    const last = lastRowInCol_(sh, 8);
+    const names = last > 1 ? sh.getRange(2, 8, last - 1, 1).getValues() : [];
+    const idx = names.findIndex(function (r) { return String(r[0]).trim() === String(name).trim(); });
+    if (idx >= 0) sh.getRange(idx + 2, 8, 1, 4).deleteCells(SpreadsheetApp.Dimension.ROWS);
+    SpreadsheetApp.flush();
+    refreshMonthSheets_(ss, getConfig_(ss));
+  } finally {
+    lock.releaseLock();
+  }
+  return api_bootstrap(k);
+}
+
+/** Todo lo que la app necesita para refrescar sus pantallas. */
+function bundle_(ss, cfg, y, m) {
+  const all = allItems_(ss);
+  const today = today_();
+  return {
+    today: today,
+    cards: cfg.cards,
+    month: monthFrom_(cfg, all.items, y, m),
+    summary: summaryFrom_(all.months, all.items),
+    cardsInfo: cfg.cards.map(function (c) { return cardInfo_(c, all.items, today); }),
+    msi: msiPlans_(all.items, today),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -209,99 +296,264 @@ function addExpense_(input) {
   const amount = parseAmount_(input.amount);
   if (!(amount > 0) || amount > 1e9) throw new Error('Monto inválido');
 
+  let dateStr = today_();
+  if (input.date) {
+    const d = parseDate_(input.date);
+    if (!d) throw new Error('Fecha inválida (usa AAAA-MM-DD)');
+    dateStr = ymdStr_(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
   const ss = getSpreadsheet_();
-  const date = input.date ? parseDate_(input.date) : new Date();
-  if (!date) throw new Error('Fecha inválida (usa AAAA-MM-DD)');
+  const cfg = getConfig_(ss);
 
-  const cats = getCategories_(ss);
   const rawCat = String(input.category || '').trim();
-  const cat = cats.find(function (c) { return c.name.toLowerCase() === rawCat.toLowerCase(); });
+  const cat = cfg.categories.find(function (c) { return c.name.toLowerCase() === rawCat.toLowerCase(); });
   const category = cat ? cat.name : (rawCat ? safeText_(rawCat, 40) : 'Otros');
+  const type = cat ? cat.type : TYPE_EXPENSE;
 
-  const methods = getMethods_(ss);
+  const options = cfg.methods.concat(cfg.cards.map(function (c) { return c.name; }));
   const rawMethod = String(input.method || '').trim();
-  const method = methods.find(function (m) { return m.toLowerCase() === rawMethod.toLowerCase(); }) ||
-    (rawMethod ? safeText_(rawMethod, 30) : methods[0] || '');
+  const method = options.find(function (m) { return m.toLowerCase() === rawMethod.toLowerCase(); }) ||
+    (rawMethod ? safeText_(rawMethod, 30) : options[0] || '');
+  const card = cfg.cards.find(function (c) { return c.name === method; });
 
-  const id = Utilities.getUuid().slice(0, 8);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const sh = getMonthSheet_(ss, date.getFullYear(), date.getMonth(), true);
-    const row = lastRowInCol_(sh, ID_COL) + 1;
-    if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
-    sh.getRange(row, 1, 1, HEADERS.length).setValues([[
-      date,
-      safeText_(input.description, 120),
+  let n = parseInt(input.msi, 10);
+  if (!(n > 1)) n = 1;
+  if (n > 48) throw new Error('Máximo 48 meses');
+
+  // Pagos iguales; el último absorbe los centavos de redondeo.
+  const monthly = Math.floor(amount * 100 / n) / 100;
+  const lastPay = round2_(amount - monthly * (n - 1));
+  const baseId = Utilities.getUuid().slice(0, 8);
+  const plan = n > 1 ? baseId : '';
+  const description = safeText_(input.description, 120);
+  const notes = safeText_(input.notes, 200);
+  const start = parseYmd_(dateStr);
+
+  const groups = {};
+  for (let i = 0; i < n; i++) {
+    const ds = ymdStr_(start.y, start.m + i, start.d);
+    const p = parseYmd_(ds);
+    const key = ymKey_(p.y, p.m);
+    if (!groups[key]) groups[key] = { y: p.y, m: p.m, rows: [] };
+    groups[key].rows.push([
+      dateFromStr_(ds),
+      description,
       category,
-      amount,
+      i === n - 1 ? lastPay : monthly,
       method,
-      safeText_(input.notes, 200),
-      id,
-    ]]);
+      type,
+      n > 1 ? (i + 1) + '/' + n : '',
+      card ? dateFromStr_(dueForDate_(card, ds)) : '',
+      notes,
+      n > 1 ? baseId + '-' + (i + 1) : baseId,
+      plan,
+    ]);
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let created = false;
+  try {
+    Object.keys(groups).sort().forEach(function (key) {
+      const g = groups[key];
+      const res = ensureMonthSheet_(ss, g.y, g.m, cfg);
+      created = created || res.created;
+      const sh = res.sheet;
+      const row = lastRowInCol_(sh, COL.ID) + 1;
+      const needed = row + g.rows.length - 1;
+      if (needed > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), Math.max(200, needed - sh.getMaxRows()));
+      sh.getRange(row, 1, g.rows.length, HEADERS.length).setValues(g.rows);
+    });
+    if (created) rebuildSummary_(ss, cfg);
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
-  return { y: date.getFullYear(), m: date.getMonth(), id: id, amount: amount, category: category };
+  return {
+    y: start.y, m: start.m, amount: amount, category: category, type: type, n: n,
+    monthly: monthly, method: method, due: card ? dueForDate_(card, dateStr) : '',
+  };
 }
 
-function monthData_(ss, y, m) {
-  const cats = getCategories_(ss);
-  const sh = getMonthSheet_(ss, y, m, false);
-  const items = sh ? readMonth_(sh) : [];
-  items.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+function monthFrom_(cfg, items, y, m) {
+  const ym = ymKey_(y, m);
+  const its = items.filter(function (it) { return it.ym === ym; });
+  its.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
 
-  const totals = {};
-  let total = 0;
-  items.forEach(function (it) {
-    totals[it.category] = (totals[it.category] || 0) + it.amount;
-    total += it.amount;
+  const byCat = {}, byMethod = {};
+  let total = 0, invested = 0;
+  its.forEach(function (it) {
+    byCat[it.category] = (byCat[it.category] || 0) + it.amount;
+    if (it.method) byMethod[it.method] = (byMethod[it.method] || 0) + it.amount;
+    if (it.type === TYPE_INVEST) invested += it.amount; else total += it.amount;
   });
 
-  const byCategory = cats.map(function (c) {
-    return { name: c.name, emoji: c.emoji, budget: c.budget, total: round2_(totals[c.name] || 0) };
+  const byCategory = cfg.categories.map(function (c) {
+    return { name: c.name, emoji: c.emoji, budget: c.budget, type: c.type, total: round2_(byCat[c.name] || 0) };
   });
-  Object.keys(totals).forEach(function (name) {
-    if (!cats.some(function (c) { return c.name === name; })) {
-      byCategory.push({ name: name, emoji: '🏷️', budget: 0, total: round2_(totals[name]) });
+  Object.keys(byCat).forEach(function (name) {
+    if (!cfg.categories.some(function (c) { return c.name === name; })) {
+      byCategory.push({ name: name, emoji: '🏷️', budget: 0, type: TYPE_EXPENSE, total: round2_(byCat[name]) });
     }
   });
 
   return {
-    ym: y + '-' + ('0' + (m + 1)).slice(-2),
+    ym: ym,
     label: monthName_(y, m),
     total: round2_(total),
-    budget: round2_(cats.reduce(function (s, c) { return s + c.budget; }, 0)),
+    invested: round2_(invested),
+    budget: round2_(cfg.categories.reduce(function (s, c) { return s + (c.type === TYPE_EXPENSE ? c.budget : 0); }, 0)),
     byCategory: byCategory,
-    items: items,
+    byMethod: Object.keys(byMethod).map(function (k) { return { name: k, total: round2_(byMethod[k]) }; })
+      .sort(function (a, b) { return b.total - a.total; }),
+    items: its,
   };
 }
 
-function summaryData_(ss) {
-  return listMonthSheets_(ss).map(function (ms) {
-    const total = readMonth_(ms.sheet).reduce(function (s, it) { return s + it.amount; }, 0);
-    return { ym: ms.y + '-' + ('0' + (ms.m + 1)).slice(-2), label: ms.name, total: round2_(total) };
+function summaryFrom_(months, items) {
+  const acc = {};
+  items.forEach(function (it) {
+    const a = acc[it.ym] || (acc[it.ym] = { total: 0, invested: 0 });
+    if (it.type === TYPE_INVEST) a.invested += it.amount; else a.total += it.amount;
+  });
+  return months.map(function (ms) {
+    const ym = ymKey_(ms.y, ms.m);
+    const a = acc[ym] || { total: 0, invested: 0 };
+    return { ym: ym, label: ms.name, total: round2_(a.total), invested: round2_(a.invested) };
   });
 }
 
-function readMonth_(sh) {
-  const last = lastRowInCol_(sh, ID_COL);
+/** Estado de una tarjeta: corte anterior y siguiente, montos por periodo y saldo comprometido. */
+function cardInfo_(card, items, today) {
+  const t = parseYmd_(today);
+  const cutThis = ymdStr_(t.y, t.m, card.cutDay);
+  let lastCut, nextCut;
+  if (today <= cutThis) {
+    nextCut = cutThis;
+    lastCut = ymdStr_(t.y, t.m - 1, card.cutDay);
+  } else {
+    lastCut = cutThis;
+    nextCut = ymdStr_(t.y, t.m + 1, card.cutDay);
+  }
+  const lc = parseYmd_(lastCut);
+  const prevCut = ymdStr_(lc.y, lc.m - 1, card.cutDay);
+
+  let closed = 0, current = 0, committed = 0;
+  items.forEach(function (it) {
+    if (it.method !== card.name) return;
+    if (it.date > prevCut && it.date <= lastCut) closed += it.amount;
+    if (it.date > lastCut && it.date <= nextCut) current += it.amount;
+    if (dueForDate_(card, it.date) >= today) committed += it.amount;
+  });
+  const closedDue = dueForCut_(card, lastCut);
+  return {
+    name: card.name, cutDay: card.cutDay, payDay: card.payDay, limit: card.limit,
+    lastCut: lastCut, nextCut: nextCut,
+    closedAmount: round2_(closed), closedDue: closedDue, closedPending: closedDue >= today,
+    currentAmount: round2_(current), currentDue: dueForCut_(card, nextCut),
+    committed: round2_(committed),
+    available: card.limit ? round2_(card.limit - committed) : null,
+  };
+}
+
+/** Planes a meses sin intereses que aún tienen pagos pendientes. */
+function msiPlans_(items, today) {
+  const plans = {};
+  items.forEach(function (it) {
+    if (!it.plan) return;
+    (plans[it.plan] || (plans[it.plan] = [])).push(it);
+  });
+  return Object.keys(plans).map(function (id) {
+    const its = plans[id].sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    const pending = its.filter(function (it) { return it.date > today; });
+    const total = its.reduce(function (s, it) { return s + it.amount; }, 0);
+    const n = parseInt(String(its[0].msi).split('/')[1], 10) || its.length;
+    const last = parseYmd_(its[its.length - 1].date);
+    return {
+      plan: id,
+      description: its[0].description || its[0].category,
+      category: its[0].category,
+      method: its[0].method,
+      monthly: its[0].amount,
+      total: round2_(total),
+      n: n,
+      paid: its.length - pending.length,
+      remaining: round2_(pending.reduce(function (s, it) { return s + it.amount; }, 0)),
+      nextDate: pending.length ? pending[0].date : '',
+      ends: monthName_(last.y, last.m),
+      ym: its[0].ym,
+      firstId: its[0].id,
+    };
+  }).filter(function (p) { return p.remaining > 0; })
+    .sort(function (a, b) { return a.nextDate < b.nextDate ? -1 : 1; });
+}
+
+function allItems_(ss) {
+  const months = listMonthSheets_(ss);
+  let items = [];
+  months.forEach(function (ms) { items = items.concat(readMonth_(ms.sheet, ymKey_(ms.y, ms.m))); });
+  return { months: months, items: items };
+}
+
+function readMonth_(sh, ym) {
+  const last = lastRowInCol_(sh, COL.ID);
   if (last < 2) return [];
   const tz = Session.getScriptTimeZone();
+  const fmt = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v); };
   return sh.getRange(2, 1, last - 1, HEADERS.length).getValues()
-    .filter(function (r) { return r[ID_COL - 1] !== '' && r[3] !== ''; })
+    .filter(function (r) { return r[COL.ID - 1] !== '' && r[COL.AMOUNT - 1] !== ''; })
     .map(function (r) {
       return {
-        date: r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]),
-        description: String(r[1]),
-        category: String(r[2]),
-        amount: Number(r[3]) || 0,
-        method: String(r[4]),
-        notes: String(r[5]),
-        id: String(r[6]),
+        ym: ym,
+        date: fmt(r[COL.DATE - 1]),
+        description: String(r[COL.DESC - 1]),
+        category: String(r[COL.CAT - 1]),
+        amount: Number(r[COL.AMOUNT - 1]) || 0,
+        method: String(r[COL.METHOD - 1]),
+        type: normalizeType_(r[COL.TYPE - 1]),
+        msi: String(r[COL.MSI - 1]),
+        due: fmt(r[COL.DUE - 1]),
+        notes: String(r[COL.NOTES - 1]),
+        id: String(r[COL.ID - 1]),
+        plan: String(r[COL.PLAN - 1]),
       };
     });
+}
+
+function findRow_(sh, id) {
+  const last = lastRowInCol_(sh, COL.ID);
+  if (last < 2) return null;
+  const vals = sh.getRange(2, COL.ID, last - 1, 2).getValues();
+  const idx = vals.findIndex(function (r) { return String(r[0]) === String(id); });
+  return idx < 0 ? null : { row: idx + 2, plan: String(vals[idx][1]) };
+}
+
+/** Borra (de abajo hacia arriba) las filas A:K que cumplan la condición, sin mover el panel lateral. */
+function deleteRowsWhere_(sh, predicate) {
+  const last = lastRowInCol_(sh, COL.ID);
+  if (last < 2) return;
+  const vals = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
+  for (let i = vals.length - 1; i >= 0; i--) {
+    if (predicate(vals[i])) sh.getRange(i + 2, 1, 1, HEADERS.length).deleteCells(SpreadsheetApp.Dimension.ROWS);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Tarjetas: fechas de corte y pago                                    */
+/* ------------------------------------------------------------------ */
+
+/** Fecha de pago de una compra: entra al corte del mes si es el día de corte o antes; si no, al siguiente. */
+function dueForDate_(card, dateStr) {
+  const p = parseYmd_(dateStr);
+  const cutThis = ymdStr_(p.y, p.m, card.cutDay);
+  return dueForCut_(card, dateStr <= cutThis ? cutThis : ymdStr_(p.y, p.m + 1, card.cutDay));
+}
+
+/** El pago vence el día de pago posterior al corte (mismo mes si el día de pago es mayor, si no el siguiente). */
+function dueForCut_(card, cutStr) {
+  const c = parseYmd_(cutStr);
+  return card.payDay > card.cutDay ? ymdStr_(c.y, c.m, card.payDay) : ymdStr_(c.y, c.m + 1, card.payDay);
 }
 
 /* ------------------------------------------------------------------ */
@@ -312,7 +564,12 @@ function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('SPREADSHEET_ID');
   if (id) {
-    try { return SpreadsheetApp.openById(id); } catch (err) { /* borrado: se crea otro */ }
+    let ss = null;
+    try { ss = SpreadsheetApp.openById(id); } catch (err) { /* borrado: se crea otro */ }
+    if (ss) {
+      if (props.getProperty('SCHEMA') !== CONFIG.SCHEMA) migrate_(ss);
+      return ss;
+    }
   }
   const ss = SpreadsheetApp.create(CONFIG.SPREADSHEET_NAME);
   ss.setSpreadsheetLocale(CONFIG.LOCALE);
@@ -320,56 +577,141 @@ function getSpreadsheet_() {
   ss.getSheets()[0].setName(CONFIG.SUMMARY_SHEET);
   buildConfigSheet_(ss);
   props.setProperty('SPREADSHEET_ID', ss.getId());
+  props.setProperty('SCHEMA', CONFIG.SCHEMA);
   rebuildSummary_(ss);
   return ss;
 }
 
+/** Actualiza un archivo creado con la versión 1 (sin tipo, tarjetas ni MSI) sin perder datos. */
+function migrate_(ss) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('SCHEMA') === CONFIG.SCHEMA) return;
+
+    const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET);
+    if (!sh) {
+      buildConfigSheet_(ss);
+    } else if (sh.getRange(1, 4).getValue() !== 'Tipo') {
+      const lastCat = lastRowInCol_(sh, 2);
+      const cats = lastCat > 1 ? sh.getRange(2, 1, lastCat - 1, 3).getValues()
+        .filter(function (r) { return String(r[1]).trim() !== ''; })
+        .map(function (r) { return [r[0], r[1], r[2], /inver|ahorr/i.test(r[1]) ? TYPE_INVEST : TYPE_EXPENSE]; }) : [];
+      DEFAULT_CATEGORIES.forEach(function (d) {
+        if (d[3] === TYPE_INVEST && !cats.some(function (c) { return String(c[1]).toLowerCase() === d[1].toLowerCase(); })) cats.push(d);
+      });
+      const lastMethod = lastRowInCol_(sh, 5);
+      const methods = (lastMethod > 1 ? sh.getRange(2, 5, lastMethod - 1, 1).getValues() : [])
+        .map(function (r) { return String(r[0]).trim(); })
+        .filter(function (m) { return m && m !== 'Tarjeta'; });
+      if (methods.indexOf('Débito') < 0) methods.push('Débito');
+      writeConfig_(sh, cats, methods, []);
+    }
+
+    const cfg = getConfig_(ss);
+    listMonthSheets_(ss).forEach(function (ms) {
+      if (ms.sheet.getRange(1, COL.ID).getValue() !== 'ID') upgradeMonthSheet_(ss, ms.sheet, cfg);
+    });
+    rebuildSummary_(ss, cfg);
+    props.setProperty('SCHEMA', CONFIG.SCHEMA);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Pasa una pestaña de mes del formato v1 (A:G) al v2 (A:K) conservando sus gastos. */
+function upgradeMonthSheet_(ss, sh, cfg) {
+  const last = lastRowInCol_(sh, 7);
+  const old = last > 1 ? sh.getRange(2, 1, last - 1, 7).getValues() : [];
+  sh.getBandings().forEach(function (b) { b.remove(); });
+  sh.setConditionalFormatRules([]);
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
+  sh.clear();
+  sh.showColumns(1, sh.getMaxColumns());
+  formatMonthSheet_(ss, sh, cfg);
+  const rows = old.filter(function (r) { return r[6] !== '' && r[3] !== ''; }).map(function (r) {
+    const cat = cfg.categories.find(function (c) { return c.name === String(r[2]); });
+    return [r[0], r[1], r[2], r[3], r[4], cat ? cat.type : TYPE_EXPENSE, '', '', r[5], r[6], ''];
+  });
+  if (rows.length) sh.getRange(2, 1, rows.length, HEADERS.length).setValues(rows);
+}
+
 function buildConfigSheet_(ss) {
   const sh = ss.insertSheet(CONFIG.CONFIG_SHEET);
-  sh.getRange(1, 1, 1, 3).setValues([['Emoji', 'Categoría', 'Presupuesto mensual']]);
-  sh.getRange(2, 1, DEFAULT_CATEGORIES.length, 3).setValues(DEFAULT_CATEGORIES);
-  sh.getRange(1, 5).setValue('Métodos de pago');
-  sh.getRange(2, 5, DEFAULT_METHODS.length, 1).setValues(DEFAULT_METHODS.map(function (m) { return [m]; }));
-  styleHeader_(sh.getRange(1, 1, 1, 3));
-  styleHeader_(sh.getRange(1, 5));
+  writeConfig_(sh, DEFAULT_CATEGORIES, DEFAULT_METHODS, []);
+  return sh;
+}
+
+/** Config: A:D categorías (con Tipo), F métodos de pago, H:K tarjetas de crédito. */
+function writeConfig_(sh, cats, methods, cards) {
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
+  sh.clear();
+  sh.getRange(1, 1, 1, 4).setValues([['Emoji', 'Categoría', 'Presupuesto mensual', 'Tipo']]);
+  if (cats.length) sh.getRange(2, 1, cats.length, 4).setValues(cats);
+  sh.getRange(1, 6).setValue('Métodos de pago');
+  if (methods.length) sh.getRange(2, 6, methods.length, 1).setValues(methods.map(function (m) { return [m]; }));
+  sh.getRange(1, 8, 1, 4).setValues([['Tarjeta de crédito', 'Día de corte', 'Día límite de pago', 'Límite de crédito']]);
+  if (cards.length) sh.getRange(2, 8, cards.length, 4).setValues(cards);
+
+  styleHeader_(sh.getRange(1, 1, 1, 4));
+  styleHeader_(sh.getRange(1, 6));
+  styleHeader_(sh.getRange(1, 8, 1, 4));
   sh.getRange('C2:C').setNumberFormat(CONFIG.CURRENCY_FORMAT);
+  sh.getRange('K2:K').setNumberFormat(CONFIG.CURRENCY_FORMAT);
   sh.getRange('A:A').setHorizontalAlignment('center');
-  sh.setColumnWidth(1, 60).setColumnWidth(2, 160).setColumnWidth(3, 170).setColumnWidth(5, 160);
+  sh.getRange('I:J').setHorizontalAlignment('center');
+  sh.getRange('D2:D').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList([TYPE_EXPENSE, TYPE_INVEST], true).build());
+  sh.getRange('I2:J').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireNumberBetween(1, 31).setAllowInvalid(false).build());
+  sh.setColumnWidth(1, 60).setColumnWidth(2, 150).setColumnWidth(3, 160).setColumnWidth(4, 100)
+    .setColumnWidth(5, 24).setColumnWidth(6, 150).setColumnWidth(7, 24)
+    .setColumnWidth(8, 160).setColumnWidth(9, 100).setColumnWidth(10, 130).setColumnWidth(11, 130);
   sh.setFrozenRows(1);
   sh.setTabColor('#9ca3af');
-  sh.getRange('G1').setValue('💡 Agrega o cambia categorías y presupuestos aquí. Luego ejecuta rebuildSummary() en Apps Script.')
-    .setFontColor('#6b7280').setFontStyle('italic');
-  return sh;
+  sh.getRange('M1').setValue('💡 Edita aquí categorías, presupuestos, tipo (Gasto/Inversión), métodos y tarjetas. ' +
+    'Luego ejecuta rebuildSummary() en Apps Script.').setFontColor('#6b7280').setFontStyle('italic');
 }
 
-function getCategories_(ss) {
+function getConfig_(ss) {
   const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET) || buildConfigSheet_(ss);
-  const last = sh.getLastRow();
-  if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 3).getValues()
+  const lastCat = lastRowInCol_(sh, 2);
+  const categories = lastCat > 1 ? sh.getRange(2, 1, lastCat - 1, 4).getValues()
     .filter(function (r) { return String(r[1]).trim() !== ''; })
     .map(function (r) {
-      return { emoji: String(r[0] || '🏷️'), name: String(r[1]).trim(), budget: Number(r[2]) || 0 };
-    });
-}
-
-function getMethods_(ss) {
-  const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET) || buildConfigSheet_(ss);
-  const last = lastRowInCol_(sh, 5);
-  if (last < 2) return DEFAULT_METHODS.slice();
-  return sh.getRange(2, 5, last - 1, 1).getValues()
+      return { emoji: String(r[0] || '🏷️'), name: String(r[1]).trim(), budget: Number(r[2]) || 0, type: normalizeType_(r[3]) };
+    }) : [];
+  const lastMethod = lastRowInCol_(sh, 6);
+  const methods = (lastMethod > 1 ? sh.getRange(2, 6, lastMethod - 1, 1).getValues() : [])
     .map(function (r) { return String(r[0]).trim(); })
     .filter(String);
+  const lastCard = lastRowInCol_(sh, 8);
+  const cards = (lastCard > 1 ? sh.getRange(2, 8, lastCard - 1, 4).getValues() : [])
+    .filter(function (r) { return String(r[0]).trim() !== ''; })
+    .map(function (r) {
+      return {
+        name: String(r[0]).trim(),
+        cutDay: Math.min(31, Math.max(1, parseInt(r[1], 10) || 1)),
+        payDay: Math.min(31, Math.max(1, parseInt(r[2], 10) || 1)),
+        limit: Number(r[3]) || 0,
+      };
+    });
+  return { categories: categories, methods: methods.length ? methods : DEFAULT_METHODS.slice(), cards: cards };
 }
 
-function getMonthSheet_(ss, y, m, create) {
+function getMonthSheet_(ss, y, m) {
+  return ss.getSheetByName(monthName_(y, m));
+}
+
+/** Devuelve la pestaña del mes; si no existe la crea (sin reconstruir el Resumen). */
+function ensureMonthSheet_(ss, y, m, cfg) {
   const name = monthName_(y, m);
-  let sh = ss.getSheetByName(name);
-  if (sh || !create) return sh;
-  sh = ss.insertSheet(name, monthInsertIndex_(ss, y * 12 + m));
-  formatMonthSheet_(ss, sh, getCategories_(ss));
-  rebuildSummary_(ss);
-  return sh;
+  const sh = ss.getSheetByName(name);
+  if (sh) return { sheet: sh, created: false };
+  const created = ss.insertSheet(name, monthInsertIndex_(ss, y * 12 + m));
+  formatMonthSheet_(ss, created, cfg);
+  return { sheet: created, created: true };
 }
 
 /** Orden de pestañas: Resumen, meses del más reciente al más antiguo, Config. */
@@ -384,50 +726,86 @@ function monthInsertIndex_(ss, key) {
   return sheets.length;
 }
 
-function formatMonthSheet_(ss, sh, cats) {
+function formatMonthSheet_(ss, sh, cfg) {
   sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
-  const banding = sh.getRange(1, 1, sh.getMaxRows(), 6).applyRowBanding();
+  const banding = sh.getRange(1, 1, sh.getMaxRows(), VISIBLE_COLS).applyRowBanding();
   banding.setHeaderRowColor(CONFIG.ACCENT).setFirstRowColor('#ffffff').setSecondRowColor('#f8f9ff');
-  sh.getRange(1, 1, 1, 6).setFontColor('#ffffff').setFontWeight('bold');
+  sh.getRange(1, 1, 1, VISIBLE_COLS).setFontColor('#ffffff').setFontWeight('bold');
   sh.setFrozenRows(1);
   sh.setRowHeight(1, 32);
   sh.getRange('A2:A').setNumberFormat('dd/mm/yyyy');
   sh.getRange('D2:D').setNumberFormat(CONFIG.CURRENCY_FORMAT);
-  sh.setColumnWidth(1, 95).setColumnWidth(2, 220).setColumnWidth(3, 140)
-    .setColumnWidth(4, 110).setColumnWidth(5, 115).setColumnWidth(6, 180).setColumnWidth(8, 24);
-  sh.hideColumns(ID_COL);
+  sh.getRange('H2:H').setNumberFormat('dd/mm/yyyy');
+  sh.getRange('G2:G').setHorizontalAlignment('center');
+  sh.setColumnWidth(1, 95).setColumnWidth(2, 210).setColumnWidth(3, 130).setColumnWidth(4, 110)
+    .setColumnWidth(5, 130).setColumnWidth(6, 90).setColumnWidth(7, 60).setColumnWidth(8, 95)
+    .setColumnWidth(9, 160).setColumnWidth(12, 24);
+  sh.hideColumns(COL.ID, 2);
   sh.setTabColor(CONFIG.ACCENT);
+  writeMonthValidations_(ss, sh, cfg);
+  writePanel_(sh, cfg);
+}
 
+function writeMonthValidations_(ss, sh, cfg) {
   const catRange = ss.getSheetByName(CONFIG.CONFIG_SHEET).getRange('B2:B');
   sh.getRange('C2:C').setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInRange(catRange, true).setAllowInvalid(true).build());
-  writePanel_(sh, cats);
+  const methods = cfg.methods.concat(cfg.cards.map(function (c) { return c.name; }));
+  if (methods.length) {
+    sh.getRange('E2:E').setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(methods, true).setAllowInvalid(true).build());
+  }
+  sh.getRange('F2:F').setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList([TYPE_EXPENSE, TYPE_INVEST], true).setAllowInvalid(true).build());
 }
 
-/** Panel lateral (I:L) del mes; se puede reescribir cuando cambian las categorías. */
-function writePanel_(sh, cats) {
-  sh.getRange(1, 9, sh.getMaxRows(), 4).clear();
-
-  // Panel lateral (I:L): gastado vs. presupuesto por categoría.
-  const rows = cats.map(function (c, i) {
-    const r = i + 2;
-    return [c.emoji + ' ' + c.name,
-      '=SUMIF($C:$C,"' + c.name.replace(/"/g, '""') + '",$D:$D)',
-      '=IFERROR(VLOOKUP("' + c.name.replace(/"/g, '""') + '",Config!$B:$C,2,FALSE),0)',
-      '=IF(K' + r + '>0,J' + r + '/K' + r + ',"")'];
+/** Reescribe paneles y validaciones de todas las pestañas de mes (tras cambiar categorías o tarjetas). */
+function refreshMonthSheets_(ss, cfg) {
+  listMonthSheets_(ss).forEach(function (ms) {
+    writeMonthValidations_(ss, ms.sheet, cfg);
+    writePanel_(ms.sheet, cfg);
   });
-  const t = rows.length + 2;
-  rows.push(['Total', '=SUM($D$2:$D)', '=SUM(K2:K' + (t - 1) + ')', '=IF(K' + t + '>0,J' + t + '/K' + t + ',"")']);
-  sh.getRange(1, 9, 1, 4).setValues([['Categoría', 'Gastado', 'Presupuesto', '% usado']]);
-  sh.getRange(2, 9, rows.length, 4).setValues(rows);
-  styleHeader_(sh.getRange(1, 9, 1, 4));
-  sh.getRange(2, 10, rows.length, 2).setNumberFormat(CONFIG.CURRENCY_FORMAT);
-  sh.getRange(2, 12, rows.length, 1).setNumberFormat('0%');
-  sh.getRange(t, 9, 1, 4).setFontWeight('bold').setBackground(CONFIG.ACCENT_SOFT)
-    .setBorder(true, null, null, null, null, null, CONFIG.ACCENT, SpreadsheetApp.BorderStyle.SOLID);
-  sh.setColumnWidth(9, 160).setColumnWidths(10, 3, 105);
+}
 
-  const pct = sh.getRange(2, 12, rows.length, 1);
+/** Panel lateral (M:P): gasto por categoría vs. presupuesto, totales y gasto por método/tarjeta. */
+function writePanel_(sh, cfg) {
+  const range = sh.getRange(1, PANEL_COL, sh.getMaxRows(), 4);
+  range.clear();
+  const q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
+
+  const rows = [['Categoría', 'Monto', 'Presupuesto', '% usado']];
+  cfg.categories.forEach(function (c) {
+    const r = rows.length + 1;
+    const isExpense = c.type === TYPE_EXPENSE;
+    rows.push([c.emoji + ' ' + c.name,
+      '=SUMIF($C:$C,' + q(c.name) + ',$D:$D)',
+      isExpense ? '=IFERROR(VLOOKUP(' + q(c.name) + ',Config!$B:$C,2,FALSE),0)' : '',
+      isExpense ? '=IF(O' + r + '>0,N' + r + '/O' + r + ',"")' : '']);
+  });
+  const g = rows.length + 1;
+  rows.push(['Total gastos', '=SUMIF($F:$F,' + q(TYPE_EXPENSE) + ',$D:$D)',
+    '=SUMIF(Config!$D:$D,' + q(TYPE_EXPENSE) + ',Config!$C:$C)', '=IF(O' + g + '>0,N' + g + '/O' + g + ',"")']);
+  rows.push(['Total inversión', '=SUMIF($F:$F,' + q(TYPE_INVEST) + ',$D:$D)', '', '']);
+  rows.push(['', '', '', '']);
+  const mh = rows.length + 1;
+  rows.push(['Método / Tarjeta', 'Monto', '', '']);
+  const methods = cfg.methods.concat(cfg.cards.map(function (c) { return c.name; }));
+  methods.forEach(function (m) {
+    const isCard = cfg.cards.some(function (c) { return c.name === m; });
+    rows.push([(isCard ? '💳 ' : '') + m, '=SUMIF($E:$E,' + q(m) + ',$D:$D)', '', '']);
+  });
+
+  sh.getRange(1, PANEL_COL, rows.length, 4).setValues(rows);
+  styleHeader_(sh.getRange(1, PANEL_COL, 1, 4));
+  styleHeader_(sh.getRange(mh, PANEL_COL, 1, 4));
+  sh.getRange(2, PANEL_COL + 1, rows.length - 1, 2).setNumberFormat(CONFIG.CURRENCY_FORMAT);
+  sh.getRange(2, PANEL_COL + 3, g - 1, 1).setNumberFormat('0%');
+  sh.getRange(g, PANEL_COL, 2, 4).setFontWeight('bold').setBackground(CONFIG.ACCENT_SOFT);
+  sh.getRange(g, PANEL_COL, 1, 4)
+    .setBorder(true, null, null, null, null, null, CONFIG.ACCENT, SpreadsheetApp.BorderStyle.SOLID);
+  sh.setColumnWidth(PANEL_COL, 170).setColumnWidths(PANEL_COL + 1, 3, 105);
+
+  const pct = sh.getRange(2, PANEL_COL + 3, g - 1, 1);
   sh.setConditionalFormatRules([
     SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThan(1)
       .setBackground('#fee2e2').setFontColor('#b91c1c').setRanges([pct]).build(),
@@ -436,29 +814,36 @@ function writePanel_(sh, cats) {
   ]);
 }
 
-/** Reescribe la pestaña Resumen con una fila por mes y una columna por categoría. */
-function rebuildSummary_(ss) {
+/** Reescribe la pestaña Resumen: una fila por mes, gastos, inversión y una columna por categoría. */
+function rebuildSummary_(ss, cfg) {
+  cfg = cfg || getConfig_(ss);
   const sh = ss.getSheetByName(CONFIG.SUMMARY_SHEET) || ss.insertSheet(CONFIG.SUMMARY_SHEET, 0);
   sh.getCharts().forEach(function (c) { sh.removeChart(c); });
   sh.getBandings().forEach(function (b) { b.remove(); });
   sh.setConditionalFormatRules([]);
   sh.clear();
 
-  const cats = getCategories_(ss);
+  const catsG = cfg.categories.filter(function (c) { return c.type === TYPE_EXPENSE; });
+  const catsI = cfg.categories.filter(function (c) { return c.type === TYPE_INVEST; });
+  const cats = catsG.concat(catsI);
   const months = listMonthSheets_(ss).reverse(); // cronológico
   const HEAD = 8;
   const first = HEAD + 1;
   const last = HEAD + Math.max(months.length, 1);
-  const lastCol = 4 + cats.length;
+  const FIXED = 5;
+  const lastCol = FIXED + cats.length;
+  const q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
 
-  sh.getRange('A1').setValue('💸 Resumen de gastos').setFontSize(20).setFontWeight('bold').setFontColor('#111827');
-  sh.getRange('A2').setValue('Se actualiza solo. Categorías y presupuestos: pestaña Config.').setFontColor('#6b7280');
+  sh.getRange('A1').setValue('💸 Resumen de gastos e inversiones').setFontSize(20).setFontWeight('bold').setFontColor('#111827');
+  sh.getRange('A2').setValue('Se actualiza solo. Categorías, presupuestos y tarjetas: pestaña Config. ' +
+    'Los meses futuros aparecen cuando tienes pagos a meses sin intereses.').setFontColor('#6b7280');
 
+  const range = function (col) { return col + first + ':' + col + last; };
   const kpis = [
-    ['Total acumulado', '=SUM(B' + first + ':B' + last + ')', CONFIG.CURRENCY_FORMAT],
-    ['Promedio mensual', '=IFERROR(AVERAGE(B' + first + ':B' + last + '),0)', CONFIG.CURRENCY_FORMAT],
-    ['Mes más alto', '=IFERROR(INDEX(A' + first + ':A' + last + ',MATCH(MAX(B' + first + ':B' + last + '),B' + first + ':B' + last + ',0)),"-")', 'General'],
-    ['Presupuesto mensual', '=SUM(Config!C2:C)', CONFIG.CURRENCY_FORMAT],
+    ['Total gastado', '=SUM(' + range('B') + ')', CONFIG.CURRENCY_FORMAT],
+    ['Total invertido', '=SUM(' + range('C') + ')', CONFIG.CURRENCY_FORMAT],
+    ['Mes con más gasto', '=IFERROR(INDEX(' + range('A') + ',MATCH(MAX(' + range('B') + '),' + range('B') + ',0)),"-")', 'General'],
+    ['Presupuesto mensual', '=SUMIF(Config!D:D,' + q(TYPE_EXPENSE) + ',Config!C:C)', CONFIG.CURRENCY_FORMAT],
   ];
   kpis.forEach(function (kpi, i) {
     const col = 1 + i * 2;
@@ -467,19 +852,21 @@ function rebuildSummary_(ss) {
     sh.getRange(4, col, 2, 2).setBackground(CONFIG.ACCENT_SOFT);
   });
 
-  const header = ['Mes', 'Total', 'Presupuesto', 'Diferencia'].concat(cats.map(function (c) { return c.emoji + ' ' + c.name; }));
+  const header = ['Mes', 'Gastos', 'Inversión', 'Presupuesto', 'Diferencia']
+    .concat(cats.map(function (c) { return c.emoji + ' ' + c.name; }));
   sh.getRange(HEAD, 1, 1, header.length).setValues([header]);
 
   if (months.length) {
     const rows = months.map(function (ms, i) {
       const r = first + i;
-      const q = "'" + ms.name.replace(/'/g, "''") + "'!";
+      const s = "'" + ms.name.replace(/'/g, "''") + "'!";
       return ['=HYPERLINK("#gid=' + ms.sheet.getSheetId() + '","' + ms.name + '")',
-        '=SUM(' + q + '$D$2:$D)',
-        '=SUM(Config!$C$2:$C)',
-        '=C' + r + '-B' + r]
+        '=SUMIF(' + s + '$F:$F,' + q(TYPE_EXPENSE) + ',' + s + '$D:$D)',
+        '=SUMIF(' + s + '$F:$F,' + q(TYPE_INVEST) + ',' + s + '$D:$D)',
+        '=SUMIF(Config!$D:$D,' + q(TYPE_EXPENSE) + ',Config!$C:$C)',
+        '=D' + r + '-B' + r]
         .concat(cats.map(function (c) {
-          return '=SUMIF(' + q + '$C:$C,"' + c.name.replace(/"/g, '""') + '",' + q + '$D:$D)';
+          return '=SUMIF(' + s + '$C:$C,' + q(c.name) + ',' + s + '$D:$D)';
         }));
     });
     sh.getRange(first, 1, rows.length, header.length).setValues(rows);
@@ -489,8 +876,9 @@ function rebuildSummary_(ss) {
   table.applyRowBanding().setHeaderRowColor(CONFIG.ACCENT).setFirstRowColor('#ffffff').setSecondRowColor('#f8f9ff');
   sh.getRange(HEAD, 1, 1, header.length).setFontColor('#ffffff').setFontWeight('bold').setWrap(true);
   sh.getRange(first, 2, last - HEAD, lastCol - 1).setNumberFormat(CONFIG.CURRENCY_FORMAT);
-  sh.getRange(first, 2, last - HEAD, 1).setFontWeight('bold');
-  const diff = sh.getRange(first, 4, last - HEAD, 1);
+  sh.getRange(first, 2, last - HEAD, 2).setFontWeight('bold');
+  sh.getRange(first, 3, last - HEAD, 1).setFontColor('#16a34a');
+  const diff = sh.getRange(first, 5, last - HEAD, 1);
   sh.setConditionalFormatRules([
     SpreadsheetApp.newConditionalFormatRule().whenNumberLessThan(0).setFontColor('#dc2626').setRanges([diff]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThanOrEqualTo(0).setFontColor('#16a34a').setRanges([diff]).build(),
@@ -501,11 +889,11 @@ function rebuildSummary_(ss) {
   sh.setTabColor('#111827');
   sh.setHiddenGridlines(true);
 
-  if (months.length && cats.length) {
+  if (months.length && catsG.length) {
     const chart = sh.newChart()
       .setChartType(Charts.ChartType.COLUMN)
       .addRange(sh.getRange(HEAD, 1, last - HEAD + 1, 1))
-      .addRange(sh.getRange(HEAD, 5, last - HEAD + 1, cats.length))
+      .addRange(sh.getRange(HEAD, FIXED + 1, last - HEAD + 1, catsG.length))
       .setNumHeaders(1)
       .setOption('isStacked', true)
       .setOption('title', 'Gastos por mes y categoría')
@@ -546,6 +934,10 @@ function styleHeader_(range) {
   range.setBackground(CONFIG.ACCENT).setFontColor('#ffffff').setFontWeight('bold').setVerticalAlignment('middle');
 }
 
+function normalizeType_(v) {
+  return /inver/i.test(String(v)) ? TYPE_INVEST : TYPE_EXPENSE;
+}
+
 function monthName_(y, m) {
   return MESES[m] + ' ' + y;
 }
@@ -555,6 +947,10 @@ function parseMonthName_(name) {
   if (parts.length !== 2 || !/^\d{4}$/.test(parts[1])) return null;
   const m = MESES.indexOf(parts[0]);
   return m < 0 ? null : { y: Number(parts[1]), m: m };
+}
+
+function ymKey_(y, m) {
+  return y + '-' + ('0' + (m + 1)).slice(-2);
 }
 
 function parseYm_(ym) {
@@ -571,6 +967,37 @@ function parseDate_(v) {
   // Rechaza fechas que no existen (31 de febrero, mes 13) en vez de recorrerlas.
   if (d.getMonth() !== Number(match[2]) - 1 || d.getDate() !== Number(match[3])) return null;
   return d;
+}
+
+function daysIn_(y, m) {
+  return new Date(y, m + 1, 0).getDate();
+}
+
+/** Arma "AAAA-MM-DD"; el mes puede desbordarse (13 → enero siguiente) y el día se ajusta al fin de mes. */
+function ymdStr_(y, m, d) {
+  const first = new Date(y, m, 1, 12);
+  const yy = first.getFullYear(), mm = first.getMonth();
+  const dd = Math.min(d, daysIn_(yy, mm));
+  return yy + '-' + ('0' + (mm + 1)).slice(-2) + '-' + ('0' + dd).slice(-2);
+}
+
+function parseYmd_(s) {
+  const p = String(s).split('-');
+  return { y: Number(p[0]), m: Number(p[1]) - 1, d: Number(p[2]) };
+}
+
+function dateFromStr_(s) {
+  const p = parseYmd_(s);
+  return new Date(p.y, p.m, p.d, 12);
+}
+
+function today_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+function shortDate_(s) {
+  const p = parseYmd_(s);
+  return ('0' + p.d).slice(-2) + '/' + ('0' + (p.m + 1)).slice(-2) + '/' + p.y;
 }
 
 /** Acepta 120, "120.50", "$1,234.56", "1.234,56", "MX$ 99,90". */
