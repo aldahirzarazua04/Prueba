@@ -238,6 +238,9 @@ function api_saveCard(k, card) {
   if (!(limit >= 0)) throw new Error('Límite inválido');
 
   const ss = getSpreadsheet_();
+  if (getConfig_(ss).methods.some(function (m) { return m.toLowerCase() === name.toLowerCase(); })) {
+    throw new Error('Ya existe un método de pago llamado "' + name + '"');
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -246,7 +249,8 @@ function api_saveCard(k, card) {
     const names = last > 1 ? sh.getRange(2, 8, last - 1, 1).getValues() : [];
     const idx = names.findIndex(function (r) { return String(r[0]).trim().toLowerCase() === name.toLowerCase(); });
     const row = idx >= 0 ? idx + 2 : Math.max(last, 1) + 1;
-    sh.getRange(row, 8, 1, 4).setValues([[name, cutDay, payDay, limit]]);
+    // Al actualizar se conserva el nombre original para no separar la tarjeta de sus gastos.
+    sh.getRange(row, 8, 1, 4).setValues([[idx >= 0 ? String(names[idx][0]).trim() : name, cutDay, payDay, limit]]);
     SpreadsheetApp.flush();
     refreshMonthSheets_(ss, getConfig_(ss));
   } finally {
@@ -264,7 +268,7 @@ function api_removeCard(k, name) {
     const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET);
     const last = lastRowInCol_(sh, 8);
     const names = last > 1 ? sh.getRange(2, 8, last - 1, 1).getValues() : [];
-    const idx = names.findIndex(function (r) { return String(r[0]).trim() === String(name).trim(); });
+    const idx = names.findIndex(function (r) { return String(r[0]).trim().toLowerCase() === String(name).trim().toLowerCase(); });
     if (idx >= 0) sh.getRange(idx + 2, 8, 1, 4).deleteCells(SpreadsheetApp.Dimension.ROWS);
     SpreadsheetApp.flush();
     refreshMonthSheets_(ss, getConfig_(ss));
@@ -322,9 +326,9 @@ function addExpense_(input) {
   if (n > 48) throw new Error('Máximo 48 meses');
 
   // Pagos iguales; el último absorbe los centavos de redondeo.
-  const monthly = Math.floor(amount * 100 / n) / 100;
+  const monthly = Math.floor(Math.round(amount * 100) / n) / 100;
   const lastPay = round2_(amount - monthly * (n - 1));
-  const baseId = Utilities.getUuid().slice(0, 8);
+  const baseId = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 9); // con letra: Sheets no lo vuelve número
   const plan = n > 1 ? baseId : '';
   const description = safeText_(input.description, 120);
   const notes = safeText_(input.notes, 200);
@@ -736,7 +740,9 @@ function formatMonthSheet_(ss, sh, cfg) {
   sh.getRange('A2:A').setNumberFormat('dd/mm/yyyy');
   sh.getRange('D2:D').setNumberFormat(CONFIG.CURRENCY_FORMAT);
   sh.getRange('H2:H').setNumberFormat('dd/mm/yyyy');
-  sh.getRange('G2:G').setHorizontalAlignment('center');
+  // Texto plano: "1/6" no debe convertirse en fecha, ni los IDs en números.
+  sh.getRange('G2:G').setNumberFormat('@').setHorizontalAlignment('center');
+  sh.getRange('J2:K').setNumberFormat('@');
   sh.setColumnWidth(1, 95).setColumnWidth(2, 210).setColumnWidth(3, 130).setColumnWidth(4, 110)
     .setColumnWidth(5, 130).setColumnWidth(6, 90).setColumnWidth(7, 60).setColumnWidth(8, 95)
     .setColumnWidth(9, 160).setColumnWidth(12, 24);
