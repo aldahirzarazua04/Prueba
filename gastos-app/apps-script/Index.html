@@ -129,6 +129,10 @@
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .inp { width: 100%; border: 0; background: var(--bg); border-radius: 12px; padding: 12px; font-size: 16px; outline: 0; }
   .inp-l { font-size: 12px; color: var(--muted); font-weight: 600; margin: 0 0 4px 2px; }
+  select.inp { -webkit-appearance: none; appearance: none; }
+  .check { display: flex; gap: 10px; align-items: center; font-size: 14px; margin: 12px 2px 4px; color: var(--text); }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .ok-txt { color: var(--ok); font-weight: 600; }
 
   /* Resumen */
   .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
@@ -147,7 +151,7 @@
     backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
     border-top: 1px solid var(--line); z-index: 5; }
   nav button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    font-size: 11px; font-weight: 600; color: var(--muted); width: 76px; }
+    font-size: 11px; font-weight: 600; color: var(--muted); flex: 1; min-width: 0; }
   nav svg { width: 26px; height: 26px; }
   nav button.active { color: var(--accent); }
 
@@ -232,6 +236,33 @@
   </div>
 </section>
 
+<!-- ======================= FIJOS ======================= -->
+<section id="s-rec" class="screen">
+  <h1>Gastos fijos</h1>
+  <div class="card">
+    <p class="label">Al mes</p>
+    <div class="big" id="r-total">$0</div>
+    <div class="sub" id="r-sub"></div>
+  </div>
+  <div class="card"><p class="label">Tus gastos fijos</p><div id="r-list"></div></div>
+  <div class="card">
+    <p class="label">Agregar gasto fijo</p>
+    <div class="inp-l">Nombre</div>
+    <input class="inp" id="r-name" placeholder="Ej. iCloud, Claude, Netflix" maxlength="40">
+    <div class="form-grid" style="margin-top:10px">
+      <div><div class="inp-l">Monto</div><input class="inp" id="r-amount" inputmode="decimal" placeholder="49"></div>
+      <div><div class="inp-l">Día del mes</div><input class="inp" id="r-day" type="number" inputmode="numeric" min="1" max="31" placeholder="15"></div>
+    </div>
+    <div class="form-grid" style="margin-top:10px">
+      <div><div class="inp-l">Categoría</div><select class="inp" id="r-cat"></select></div>
+      <div><div class="inp-l">Pago con</div><select class="inp" id="r-method"></select></div>
+    </div>
+    <label class="check"><input type="checkbox" id="r-now" checked> Registrar también el cargo de este mes</label>
+    <button class="secondary" id="r-save">Guardar gasto fijo</button>
+    <div class="hint" style="margin-top:8px">Cada mes se registra solo en su día (al abrir la app o usar el Atajo). Si el día ya pasó y desmarcas la casilla, empieza el próximo mes.</div>
+  </div>
+</section>
+
 <!-- ======================= RESUMEN ======================= -->
 <section id="s-sum" class="screen">
   <h1>Resumen</h1>
@@ -252,6 +283,8 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Mes</button>
   <button data-go="s-cards">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Tarjetas</button>
+  <button data-go="s-rec">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Fijos</button>
   <button data-go="s-sum">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
 </nav>
@@ -265,7 +298,7 @@
   const PAY_OPTIONS = ['Efectivo', 'Débito'];
   const CREDIT = '__credito';
   const CARD_COLORS = ['#4f46e5,#7c3aed', '#0f172a,#334155', '#be123c,#f43f5e', '#0369a1,#0ea5e9', '#b45309,#f59e0b', '#047857,#10b981'];
-  const state = { cats: [], methods: [], cards: [], cardsInfo: [], msiPlans: [], msiOptions: [], today: '',
+  const state = { cats: [], methods: [], cards: [], cardsInfo: [], msiPlans: [], msiOptions: [], recurring: [], today: '',
     cat: null, pay: PAY_OPTIONS[0], method: PAY_OPTIONS[0], msi: 1, month: null, summary: [], fmt: null };
 
   function call(fn, ...args) {
@@ -443,7 +476,8 @@
 
     $('m-items').innerHTML = m.items.length ? m.items.map((it) => {
       const p = parseYmd(it.date); const inv = isInv(it.type);
-      const tags = (it.msi ? `<span class="tag">MSI ${esc(it.msi)}</span>` : '') + (inv ? '<span class="tag inv">Inversión</span>' : '');
+      const tags = (it.msi ? `<span class="tag">MSI ${esc(it.msi)}</span>` : '') + (it.id.startsWith('r') ? '<span class="tag">🔁 Fijo</span>' : '') +
+        (inv ? '<span class="tag inv">Inversión</span>' : '');
       const due = it.due && cardOf(it.method) ? ` · paga ${nice(it.due)}` : '';
       return `<div class="row"><div class="emoji">${esc(catOf(it.category).emoji)}</div>
         <div class="grow"><div class="t">${esc(it.description || it.category)}${tags}</div>
@@ -528,6 +562,55 @@
     finally { btn.disabled = false; btn.textContent = 'Guardar tarjeta'; }
   });
 
+  /* ---------- Gastos fijos ---------- */
+  function renderRecurring() {
+    const list = state.recurring;
+    const total = list.reduce((a, r) => a + r.amount, 0);
+    const pending = list.filter((r) => !r.doneThisMonth && r.next.slice(0, 7) === state.today.slice(0, 7));
+    $('r-total').textContent = money(total);
+    $('r-sub').textContent = list.length
+      ? `${list.length} gasto${list.length > 1 ? 's' : ''} fijo${list.length > 1 ? 's' : ''}` +
+        (pending.length ? ` · faltan ${money(pending.reduce((a, r) => a + r.amount, 0))} por cobrarse este mes` : ' · todo lo de este mes ya está registrado')
+      : 'Agrega tus suscripciones y pagos que se repiten cada mes';
+    $('r-list').innerHTML = list.length ? list.slice().sort((a, b) => a.day - b.day).map((r) => `
+      <div class="row"><div class="emoji">${esc(catOf(r.category).emoji)}</div>
+        <div class="grow"><div class="t">${esc(r.name)}</div>
+          <div class="sub">Día ${r.day} · ${cardOf(r.method) ? '💳 ' : ''}${esc(r.method || 'Sin método')}</div>
+          <div class="sub">${r.doneThisMonth ? '<span class="ok-txt">✓ Registrado este mes</span> · ' : ''}Próximo: ${nice(r.next)} (${inDays(r.next)})</div></div>
+        <div class="amt">${money(r.amount)}<small>al mes</small></div>
+        <button class="del" data-id="${esc(r.id)}" data-name="${esc(r.name)}" aria-label="Quitar">✕</button></div>`).join('')
+      : '<div class="empty">Aún no tienes gastos fijos</div>';
+
+    const keepCat = $('r-cat').value, keepMethod = $('r-method').value;
+    $('r-cat').innerHTML = state.cats.map((c) => `<option value="${esc(c.name)}">${esc(c.emoji)} ${esc(c.name)}</option>`).join('');
+    $('r-cat').value = keepCat || (state.cats.some((c) => c.name === 'Suscripciones') ? 'Suscripciones' : state.cats[0] && state.cats[0].name);
+    $('r-method').innerHTML = PAY_OPTIONS.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('') +
+      state.cards.map((c) => `<option value="${esc(c.name)}">💳 ${esc(c.name)}</option>`).join('');
+    if (keepMethod && [...$('r-method').options].some((o) => o.value === keepMethod)) $('r-method').value = keepMethod;
+  }
+
+  $('r-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('.del'); if (!b) return;
+    if (!confirm(`¿Quitar "${b.dataset.name}" de tus gastos fijos?\nLos cargos ya registrados se quedan.`)) return;
+    try { applyBundle(await call('api_removeRecurring', b.dataset.id), false); toast('Gasto fijo quitado'); }
+    catch (err) { toast('⚠️ ' + (err.message || err)); }
+  });
+
+  $('r-save').addEventListener('click', async () => {
+    const rec = { name: $('r-name').value.trim(), amount: parseAmount($('r-amount').value), day: $('r-day').value,
+      category: $('r-cat').value, method: $('r-method').value, includeThisMonth: $('r-now').checked };
+    if (!rec.name) { toast('Escribe el nombre'); return; }
+    if (!(rec.amount > 0)) { toast('Escribe el monto'); return; }
+    if (!(rec.day >= 1 && rec.day <= 31)) { toast('El día debe ser del 1 al 31'); return; }
+    const btn = $('r-save'); btn.disabled = true; btn.textContent = 'Guardando…';
+    try {
+      applyBundle(await call('api_saveRecurring', rec), false);
+      ['r-name', 'r-amount', 'r-day'].forEach((id) => { $(id).value = ''; });
+      toast(`🔁 ${rec.name} guardado`);
+    } catch (err) { toast('⚠️ ' + (err.message || err)); }
+    finally { btn.disabled = false; btn.textContent = 'Guardar gasto fijo'; }
+  });
+
   /* ---------- Resumen ---------- */
   function renderSummary() {
     const curYm = state.today.slice(0, 7);
@@ -556,8 +639,9 @@
     state.cardsInfo = r.cardsInfo || [];
     state.msiPlans = r.msi || [];
     state.summary = r.summary || state.summary;
+    state.recurring = r.recurring || state.recurring;
     if (r.month && (!state.month || r.month.ym === state.month.ym || !fromAdd)) state.month = r.month;
-    renderCats(); renderMethods(); renderMonth(); renderCards(); renderSummary();
+    renderCats(); renderMethods(); renderMonth(); renderCards(); renderRecurring(); renderSummary();
   }
 
   /* ---------- Navegación ---------- */

@@ -6,6 +6,7 @@
  * - Mantiene una pestaña "Resumen" con gastos e inversiones de cada mes por categoría.
  * - Tarjetas de crédito con día de corte y de pago; cada compra calcula cuándo se paga.
  * - Compras a meses sin intereses: un pago por mes en las pestañas correspondientes.
+ * - Gastos fijos (suscripciones, renta, gimnasio…): se registran solos cada mes en su día.
  * - Sirve la web app (Index.html) y un endpoint JSON para el Atajo de iPhone.
  *
  * Todas las llamadas exigen el TOKEN que genera setup(); sin él no se lee ni se escribe nada.
@@ -20,7 +21,7 @@ const CONFIG = {
   CONFIG_SHEET: 'Config',
   ACCENT: '#4f46e5',
   ACCENT_SOFT: '#eef2ff',
-  SCHEMA: '2',
+  SCHEMA: '3',
 };
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
@@ -34,6 +35,11 @@ const PANEL_COL = 13;     // Panel lateral en M:P
 const TYPE_EXPENSE = 'Gasto';
 const TYPE_INVEST = 'Inversión';
 const MSI_OPTIONS = [3, 6, 9, 12, 18, 24];
+
+// Config M:T: gastos fijos. "Último registrado" (AAAA-MM) evita duplicar o recrear cargos borrados.
+const REC_COL = 13;
+const REC_HEADERS = ['ID gasto fijo', 'Gasto fijo', 'Monto', 'Día del mes', 'Categoría', 'Método', 'Desde', 'Último registrado'];
+const REC_NOTE = 'Gasto fijo';
 
 // Emoji | Categoría | Presupuesto mensual | Tipo (editable después en la pestaña Config).
 const DEFAULT_CATEGORIES = [
@@ -140,6 +146,7 @@ function doPost(e) {
     }
     const p = Object.assign({}, (e && e.parameter) || {}, body);
     if (!isAuthorized_(p.token)) throw new Error('Token inválido');
+    applyRecurring_(getSpreadsheet_());
 
     const saved = addExpense_({
       amount: pick_(p.monto, p.amount),
@@ -174,6 +181,7 @@ function doPost(e) {
 function api_bootstrap(k) {
   auth_(k);
   const ss = getSpreadsheet_();
+  applyRecurring_(ss);
   const cfg = getConfig_(ss);
   const now = new Date();
   return Object.assign({
@@ -278,12 +286,66 @@ function api_removeCard(k, name) {
   return api_bootstrap(k);
 }
 
+/** Agrega o edita (si trae id) un gasto fijo mensual. */
+function api_saveRecurring(k, rec) {
+  auth_(k);
+  rec = rec || {};
+  const name = safeText_(rec.name, 40);
+  const amount = parseAmount_(rec.amount);
+  const day = parseInt(rec.day, 10);
+  if (!name) throw new Error('Escribe el nombre del gasto fijo');
+  if (!(amount > 0) || amount > 1e9) throw new Error('Monto inválido');
+  if (!(day >= 1 && day <= 31)) throw new Error('El día debe ser del 1 al 31');
+  const category = safeText_(rec.category, 40) || 'Suscripciones';
+  const method = safeText_(rec.method, 30);
+
+  const ss = getSpreadsheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET);
+    const existing = rec.id ? getConfig_(ss).recurring.find(function (x) { return x.id === String(rec.id); }) : null;
+    if (existing) {
+      sh.getRange(existing.row, REC_COL + 1, 1, 5).setValues([[name, amount, day, category, method]]);
+    } else {
+      const t = parseYmd_(today_());
+      const since = rec.includeThisMonth ? ymdStr_(t.y, t.m, 1) : today_();
+      const id = 'f' + Utilities.getUuid().replace(/-/g, '');
+      const row = Math.max(lastRowInCol_(sh, REC_COL + 1), 1) + 1;
+      sh.getRange(row, REC_COL, 1, REC_HEADERS.length).setValues([[id, name, amount, day, category, method, since, '']]);
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return api_bootstrap(k);
+}
+
+/** Quita un gasto fijo; los cargos ya registrados se conservan. */
+function api_removeRecurring(k, id) {
+  auth_(k);
+  const ss = getSpreadsheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const rec = getConfig_(ss).recurring.find(function (x) { return x.id === String(id); });
+    if (rec) {
+      ss.getSheetByName(CONFIG.CONFIG_SHEET).getRange(rec.row, REC_COL, 1, REC_HEADERS.length)
+        .deleteCells(SpreadsheetApp.Dimension.ROWS);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return api_bootstrap(k);
+}
+
 /** Todo lo que la app necesita para refrescar sus pantallas. */
 function bundle_(ss, cfg, y, m) {
   const all = allItems_(ss);
   const today = today_();
   return {
     today: today,
+    recurring: cfg.recurring.map(function (r) { return recurringInfo_(r, today); }),
     cards: cfg.cards,
     month: monthFrom_(cfg, all.items, y, m),
     summary: summaryFrom_(all.months, all.items),
@@ -357,26 +419,99 @@ function addExpense_(input) {
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  let created = false;
   try {
-    Object.keys(groups).sort().forEach(function (key) {
-      const g = groups[key];
-      const res = ensureMonthSheet_(ss, g.y, g.m, cfg);
-      created = created || res.created;
-      const sh = res.sheet;
-      const row = lastRowInCol_(sh, COL.ID) + 1;
-      const needed = row + g.rows.length - 1;
-      if (needed > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), Math.max(200, needed - sh.getMaxRows()));
-      sh.getRange(row, 1, g.rows.length, HEADERS.length).setValues(g.rows);
-    });
-    if (created) rebuildSummary_(ss, cfg);
-    SpreadsheetApp.flush();
+    writeGroups_(ss, cfg, groups);
   } finally {
     lock.releaseLock();
   }
   return {
     y: start.y, m: start.m, amount: amount, category: category, type: type, n: n,
     monthly: monthly, method: method, due: card ? dueForDate_(card, dateStr) : '',
+  };
+}
+
+/** Escribe filas agrupadas por mes ({'2026-11': {y, m, rows}}); el llamador debe tener el lock. */
+function writeGroups_(ss, cfg, groups) {
+  let created = false;
+  Object.keys(groups).sort().forEach(function (key) {
+    const g = groups[key];
+    const res = ensureMonthSheet_(ss, g.y, g.m, cfg);
+    created = created || res.created;
+    const sh = res.sheet;
+    const row = lastRowInCol_(sh, COL.ID) + 1;
+    const needed = row + g.rows.length - 1;
+    if (needed > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), Math.max(200, needed - sh.getMaxRows()));
+    sh.getRange(row, 1, g.rows.length, HEADERS.length).setValues(g.rows);
+  });
+  if (created) rebuildSummary_(ss, cfg);
+  SpreadsheetApp.flush();
+}
+
+/**
+ * Registra los cargos de gastos fijos que ya tocaban (desde su "Desde" o el último registrado hasta hoy).
+ * Avanza "Último registrado", así un cargo borrado a mano no se vuelve a crear.
+ */
+function applyRecurring_(ss) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const cfg = getConfig_(ss);
+    if (!cfg.recurring.length) return;
+    const today = today_();
+    const t = parseYmd_(today);
+    const current = t.y * 12 + t.m;
+    const groups = {};
+    const sh = ss.getSheetByName(CONFIG.CONFIG_SHEET);
+    cfg.recurring.forEach(function (r) {
+      // Filas escritas a mano en Config: se les asigna ID y empiezan a contar desde hoy.
+      if (!r.id) {
+        r.id = 'f' + Utilities.getUuid().replace(/-/g, '');
+        sh.getRange(r.row, REC_COL).setValue(r.id);
+      }
+      if (!r.since) {
+        r.since = today;
+        sh.getRange(r.row, REC_COL + 6).setValue(today);
+      }
+      const since = parseYmd_(r.since);
+      let k = since.y * 12 + since.m;
+      if (r.last) {
+        const l = parseYm_(r.last);
+        k = Math.max(k, l.y * 12 + l.m + 1);
+      }
+      k = Math.max(k, current - 23); // como máximo dos años hacia atrás
+      let done = r.last;
+      for (; k <= current; k++) {
+        const y = Math.floor(k / 12), m = k % 12;
+        const ds = ymdStr_(y, m, r.day);
+        if (ds > today) break;
+        if (ds < r.since) continue;
+        const cat = cfg.categories.find(function (c) { return c.name === r.category; });
+        const card = cfg.cards.find(function (c) { return c.name === r.method; });
+        const key = ymKey_(y, m);
+        if (!groups[key]) groups[key] = { y: y, m: m, rows: [] };
+        groups[key].rows.push([dateFromStr_(ds), r.name, r.category, r.amount, r.method,
+          cat ? cat.type : TYPE_EXPENSE, '', card ? dateFromStr_(dueForDate_(card, ds)) : '',
+          REC_NOTE, 'r' + r.id + '-' + key.replace('-', ''), '']);
+        done = key;
+      }
+      if (done !== r.last) sh.getRange(r.row, REC_COL + 7).setValue(done);
+    });
+    if (Object.keys(groups).length) writeGroups_(ss, cfg, groups);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Próximo cargo de un gasto fijo y si ya se registró este mes. */
+function recurringInfo_(r, today) {
+  const t = parseYmd_(today);
+  const thisMonth = ymKey_(t.y, t.m);
+  const ds = ymdStr_(t.y, t.m, r.day);
+  const done = r.last === thisMonth;
+  return {
+    id: r.id, name: r.name, amount: r.amount, day: r.day, category: r.category, method: r.method,
+    doneThisMonth: done,
+    next: done || ds < today || ds < (r.since || today) ? ymdStr_(t.y, t.m + 1, r.day) : ds,
   };
 }
 
@@ -610,7 +745,9 @@ function migrate_(ss) {
         .map(function (r) { return String(r[0]).trim(); })
         .filter(function (m) { return m && m !== 'Tarjeta'; });
       if (methods.indexOf('Débito') < 0) methods.push('Débito');
-      writeConfig_(sh, cats, methods, []);
+      writeConfig_(sh, cats, methods, [], []);
+    } else if (sh.getRange(1, REC_COL).getValue() !== REC_HEADERS[0]) {
+      writeRecurringHeader_(sh);
     }
 
     const cfg = getConfig_(ss);
@@ -643,12 +780,12 @@ function upgradeMonthSheet_(ss, sh, cfg) {
 
 function buildConfigSheet_(ss) {
   const sh = ss.insertSheet(CONFIG.CONFIG_SHEET);
-  writeConfig_(sh, DEFAULT_CATEGORIES, DEFAULT_METHODS, []);
+  writeConfig_(sh, DEFAULT_CATEGORIES, DEFAULT_METHODS, [], []);
   return sh;
 }
 
-/** Config: A:D categorías (con Tipo), F métodos de pago, H:K tarjetas de crédito. */
-function writeConfig_(sh, cats, methods, cards) {
+/** Config: A:D categorías (con Tipo), F métodos de pago, H:K tarjetas de crédito, M:T gastos fijos. */
+function writeConfig_(sh, cats, methods, cards, recurring) {
   sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
   sh.clear();
   sh.getRange(1, 1, 1, 4).setValues([['Emoji', 'Categoría', 'Presupuesto mensual', 'Tipo']]);
@@ -657,6 +794,8 @@ function writeConfig_(sh, cats, methods, cards) {
   if (methods.length) sh.getRange(2, 6, methods.length, 1).setValues(methods.map(function (m) { return [m]; }));
   sh.getRange(1, 8, 1, 4).setValues([['Tarjeta de crédito', 'Día de corte', 'Día límite de pago', 'Límite de crédito']]);
   if (cards.length) sh.getRange(2, 8, cards.length, 4).setValues(cards);
+  writeRecurringHeader_(sh);
+  if (recurring.length) sh.getRange(2, REC_COL, recurring.length, REC_HEADERS.length).setValues(recurring);
 
   styleHeader_(sh.getRange(1, 1, 1, 4));
   styleHeader_(sh.getRange(1, 6));
@@ -674,8 +813,20 @@ function writeConfig_(sh, cats, methods, cards) {
     .setColumnWidth(8, 160).setColumnWidth(9, 100).setColumnWidth(10, 130).setColumnWidth(11, 130);
   sh.setFrozenRows(1);
   sh.setTabColor('#9ca3af');
-  sh.getRange('M1').setValue('💡 Edita aquí categorías, presupuestos, tipo (Gasto/Inversión), métodos y tarjetas. ' +
-    'Luego ejecuta rebuildSummary() en Apps Script.').setFontColor('#6b7280').setFontStyle('italic');
+}
+
+/** Encabezado y formato de la tabla de gastos fijos (M:T) y la nota de ayuda (V1). */
+function writeRecurringHeader_(sh) {
+  sh.getRange(1, REC_COL, 1, REC_HEADERS.length).setValues([REC_HEADERS]);
+  styleHeader_(sh.getRange(1, REC_COL, 1, REC_HEADERS.length));
+  sh.getRange(2, REC_COL + 2, sh.getMaxRows() - 1, 1).setNumberFormat(CONFIG.CURRENCY_FORMAT);
+  sh.getRange(2, REC_COL + 3, sh.getMaxRows() - 1, 1).setHorizontalAlignment('center');
+  sh.getRange(2, REC_COL + 6, sh.getMaxRows() - 1, 2).setNumberFormat('@');
+  sh.getRange(2, REC_COL, sh.getMaxRows() - 1, 1).setNumberFormat('@');
+  sh.setColumnWidth(REC_COL + 1, 150).setColumnWidths(REC_COL + 2, 6, 110);
+  sh.hideColumns(REC_COL);
+  sh.getRange('V1').setValue('💡 Edita aquí categorías, presupuestos, tipo (Gasto/Inversión), métodos, tarjetas y ' +
+    'gastos fijos. Luego ejecuta rebuildSummary() en Apps Script.').setFontColor('#6b7280').setFontStyle('italic');
 }
 
 function getConfig_(ss) {
@@ -701,7 +852,25 @@ function getConfig_(ss) {
         limit: Number(r[3]) || 0,
       };
     });
-  return { categories: categories, methods: methods.length ? methods : DEFAULT_METHODS.slice(), cards: cards };
+  const lastRec = lastRowInCol_(sh, REC_COL + 1);
+  const tz = Session.getScriptTimeZone();
+  const text = function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v).trim(); };
+  const recurring = (lastRec > 1 ? sh.getRange(2, REC_COL, lastRec - 1, REC_HEADERS.length).getValues() : [])
+    .map(function (r, i) {
+      return {
+        row: i + 2,
+        id: String(r[0]).trim(),
+        name: String(r[1]).trim(),
+        amount: Number(r[2]) || 0,
+        day: Math.min(31, Math.max(1, parseInt(r[3], 10) || 1)),
+        category: String(r[4]).trim() || 'Suscripciones',
+        method: String(r[5]).trim(),
+        since: /^\d{4}-\d{2}-\d{2}$/.test(text(r[6])) ? text(r[6]) : '',
+        last: /^\d{4}-\d{2}$/.test(text(r[7])) ? text(r[7]) : '',
+      };
+    })
+    .filter(function (r) { return r.name && r.amount > 0; });
+  return { categories: categories, methods: methods.length ? methods : DEFAULT_METHODS.slice(), cards: cards, recurring: recurring };
 }
 
 function getMonthSheet_(ss, y, m) {

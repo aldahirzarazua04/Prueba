@@ -9,6 +9,8 @@ Una app para registrar gastos desde el iPhone que guarda todo en un archivo de *
   muestra cuánto pagar, antes de qué fecha, el próximo corte y tu crédito disponible.
 - **Meses sin intereses**: registras el precio total y eliges 3, 6, 9, 12, 18 o 24 meses. Cada pago mensual queda en su
   mes (el primero en el mes de la compra) y ves cuánto te falta por pagar de cada compra.
+- **Gastos fijos** (iCloud, Claude, Netflix, gimnasio…): registras el monto y el día del mes y se agregan solos cada
+  mes cuando abres la app o usas el Atajo (incluye los meses que se hayan quedado pendientes, sin duplicar).
 - **Inversiones y ahorro**: las categorías de tipo *Inversión* no cuentan como gasto ni consumen tu presupuesto; se
   suman aparte.
 - **App web** con estilo iOS (modo claro y oscuro) que se instala en la pantalla de inicio.
