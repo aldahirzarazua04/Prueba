@@ -349,7 +349,7 @@ function bundle_(ss, cfg, y, m) {
     cards: cfg.cards,
     month: monthFrom_(cfg, all.items, y, m),
     summary: summaryFrom_(all.months, all.items),
-    cardsInfo: cfg.cards.map(function (c) { return cardInfo_(c, all.items, today); }),
+    cardsInfo: cfg.cards.map(function (c) { return cardInfo_(c, all.items, today, cfg.recurring); }),
     msi: msiPlans_(all.items, today),
   };
 }
@@ -563,36 +563,68 @@ function summaryFrom_(months, items) {
   });
 }
 
-/** Estado de una tarjeta: corte anterior y siguiente, montos por periodo y saldo comprometido. */
-function cardInfo_(card, items, today) {
+/**
+ * Estado de una tarjeta como lista de cortes ("estados de cuenta") que aún no se pagan:
+ * cada uno con su fecha de corte, fecha límite de pago, monto y movimientos (compras, MSI y gastos fijos).
+ * Los gastos fijos de los próximos meses se incluyen como estimados (projected).
+ */
+function cardInfo_(card, items, today, recurring) {
   const t = parseYmd_(today);
-  const cutThis = ymdStr_(t.y, t.m, card.cutDay);
-  let lastCut, nextCut;
-  if (today <= cutThis) {
-    nextCut = cutThis;
-    lastCut = ymdStr_(t.y, t.m - 1, card.cutDay);
-  } else {
-    lastCut = cutThis;
-    nextCut = ymdStr_(t.y, t.m + 1, card.cutDay);
-  }
-  const lc = parseYmd_(lastCut);
-  const prevCut = ymdStr_(lc.y, lc.m - 1, card.cutDay);
+  const nextCut = cutForDate_(card, today);
+  const nc = parseYmd_(nextCut);
+  const lastCut = ymdStr_(nc.y, nc.m - 1, card.cutDay);
+  const stmts = {};
+  const stmt = function (cut) {
+    if (!stmts[cut]) {
+      const c = parseYmd_(cut);
+      stmts[cut] = { cut: cut, from: addDays_(ymdStr_(c.y, c.m - 1, card.cutDay), 1), due: dueForCut_(card, cut), amount: 0, items: [] };
+    }
+    return stmts[cut];
+  };
+  const add = function (entry) {
+    const s = stmt(cutForDate_(card, entry.date));
+    if (s.due < today) return false;
+    s.amount += entry.amount;
+    s.items.push(entry);
+    return true;
+  };
 
-  let closed = 0, current = 0, committed = 0;
+  let committed = 0;
   items.forEach(function (it) {
     if (it.method !== card.name) return;
-    if (it.date > prevCut && it.date <= lastCut) closed += it.amount;
-    if (it.date > lastCut && it.date <= nextCut) current += it.amount;
-    if (dueForDate_(card, it.date) >= today) committed += it.amount;
+    const ok = add({ date: it.date, description: it.description || it.category, category: it.category,
+      amount: it.amount, msi: it.msi, fixed: it.id.charAt(0) === 'r', projected: false });
+    if (ok) committed += it.amount;
   });
-  const closedDue = dueForCut_(card, lastCut);
+  (recurring || []).forEach(function (r) {
+    if (r.method !== card.name) return;
+    for (let i = 0; i < 6; i++) {
+      const ds = ymdStr_(t.y, t.m + i, r.day);
+      if (ds <= today || (r.last && ds.slice(0, 7) <= r.last) || (r.since && ds < r.since)) continue;
+      add({ date: ds, description: r.name, category: r.category, amount: r.amount, msi: '', fixed: true, projected: true });
+    }
+  });
+  stmt(nextCut);
+  if (dueForCut_(card, lastCut) >= today) stmt(lastCut);
+
+  const statements = Object.keys(stmts).sort()
+    .map(function (k) {
+      const s = stmts[k];
+      s.amount = round2_(s.amount);
+      s.open = s.cut >= today; // el periodo sigue abierto (aún no llega el corte)
+      s.projected = s.items.some(function (it) { return it.projected; });
+      s.items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      return s;
+    })
+    .filter(function (s) { return s.due >= today; })
+    .slice(0, 8);
+
   return {
     name: card.name, cutDay: card.cutDay, payDay: card.payDay, limit: card.limit,
     lastCut: lastCut, nextCut: nextCut,
-    closedAmount: round2_(closed), closedDue: closedDue, closedPending: closedDue >= today,
-    currentAmount: round2_(current), currentDue: dueForCut_(card, nextCut),
     committed: round2_(committed),
     available: card.limit ? round2_(card.limit - committed) : null,
+    statements: statements,
   };
 }
 
@@ -682,11 +714,16 @@ function deleteRowsWhere_(sh, predicate) {
 /* Tarjetas: fechas de corte y pago                                    */
 /* ------------------------------------------------------------------ */
 
-/** Fecha de pago de una compra: entra al corte del mes si es el día de corte o antes; si no, al siguiente. */
-function dueForDate_(card, dateStr) {
+/** Corte al que entra una compra: el del mes si es el día de corte o antes; si no, el del mes siguiente. */
+function cutForDate_(card, dateStr) {
   const p = parseYmd_(dateStr);
   const cutThis = ymdStr_(p.y, p.m, card.cutDay);
-  return dueForCut_(card, dateStr <= cutThis ? cutThis : ymdStr_(p.y, p.m + 1, card.cutDay));
+  return dateStr <= cutThis ? cutThis : ymdStr_(p.y, p.m + 1, card.cutDay);
+}
+
+/** Fecha límite de pago de una compra. */
+function dueForDate_(card, dateStr) {
+  return dueForCut_(card, cutForDate_(card, dateStr));
 }
 
 /** El pago vence el día de pago posterior al corte (mismo mes si el día de pago es mayor, si no el siguiente). */
@@ -1159,6 +1196,12 @@ function ymdStr_(y, m, d) {
 function parseYmd_(s) {
   const p = String(s).split('-');
   return { y: Number(p[0]), m: Number(p[1]) - 1, d: Number(p[2]) };
+}
+
+function addDays_(s, n) {
+  const p = parseYmd_(s);
+  const d = new Date(p.y, p.m, p.d + n, 12);
+  return ymdStr_(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 function dateFromStr_(s) {
