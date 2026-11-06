@@ -180,7 +180,7 @@
   <div class="card" style="padding-top:6px;padding-bottom:6px">
     <div class="field"><label for="desc">Concepto</label><input id="desc" placeholder="Ej. Boletos del concierto" maxlength="120"></div>
     <div class="field"><label for="date">Fecha</label><input id="date" type="date"></div>
-    <div class="field col"><label>Pago con</label><div id="methods" class="chips"></div><div class="hint" id="due-hint"></div></div>
+    <div class="field col"><label>Pago con</label><div id="methods" class="chips"></div><div id="card-pick" class="chips hidden"></div><div class="hint" id="due-hint"></div></div>
     <div class="field col" id="msi-field"><label>Meses sin intereses</label><div id="msi" class="chips"></div><div class="hint" id="msi-hint"></div></div>
     <div class="field"><label for="notes">Notas</label><input id="notes" placeholder="Opcional" maxlength="200"></div>
   </div>
@@ -261,9 +261,12 @@
   const TOKEN = <?!= JSON.stringify(token) ?>;
   const $ = (id) => document.getElementById(id);
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  // Formas de pago en la app; las tarjetas de crédito se eligen con "Crédito".
+  const PAY_OPTIONS = ['Efectivo', 'Débito'];
+  const CREDIT = '__credito';
   const CARD_COLORS = ['#4f46e5,#7c3aed', '#0f172a,#334155', '#be123c,#f43f5e', '#0369a1,#0ea5e9', '#b45309,#f59e0b', '#047857,#10b981'];
   const state = { cats: [], methods: [], cards: [], cardsInfo: [], msiPlans: [], msiOptions: [], today: '',
-    cat: null, method: null, msi: 1, month: null, summary: [], fmt: null };
+    cat: null, pay: PAY_OPTIONS[0], method: PAY_OPTIONS[0], msi: 1, month: null, summary: [], fmt: null };
 
   function call(fn, ...args) {
     return new Promise((resolve, reject) =>
@@ -315,16 +318,31 @@
     $('amount-label').textContent = inv ? 'Monto a invertir' : 'Monto';
     $('save').textContent = inv ? 'Guardar inversión' : 'Guardar gasto';
   }
+  /** Con "Crédito" se usa la tarjeta registrada; si hay varias, se elige cuál. */
+  function syncMethod() {
+    if (state.pay !== CREDIT) { state.method = state.pay; return; }
+    if (!cardOf(state.method)) state.method = state.cards.length ? state.cards[0].name : null;
+  }
   function renderMethods() {
-    const opts = state.methods.map((m) => ({ name: m, card: false })).concat(state.cards.map((c) => ({ name: c.name, card: true })));
-    $('methods').innerHTML = opts.map((o, i) =>
-      `<button class="chip${o.name === state.method ? ' sel' : ''}" data-name="${esc(o.name)}">${o.card ? '💳 ' : ''}${esc(o.name)}</button>`).join('');
+    syncMethod();
+    const opts = PAY_OPTIONS.map((m) => ({ key: m, label: m })).concat([{ key: CREDIT, label: '💳 Crédito' }]);
+    $('methods').innerHTML = opts.map((o) =>
+      `<button class="chip${o.key === state.pay ? ' sel' : ''}" data-key="${esc(o.key)}">${esc(o.label)}</button>`).join('');
+    const pick = state.pay === CREDIT && state.cards.length > 1;
+    $('card-pick').classList.toggle('hidden', !pick);
+    $('card-pick').innerHTML = pick ? state.cards.map((c) =>
+      `<button class="chip${c.name === state.method ? ' sel' : ''}" data-name="${esc(c.name)}">${esc(c.name)}</button>`).join('') : '';
     renderMsi();
   }
   function renderMsi() {
     const card = cardOf(state.method);
     $('msi-field').classList.toggle('hidden', !card);
-    if (!card) { state.msi = 1; $('due-hint').innerHTML = ''; return; }
+    if (!card) {
+      state.msi = 1;
+      $('due-hint').innerHTML = state.pay === CREDIT
+        ? 'Primero agrega tu tarjeta de crédito en la pestaña <b>Tarjetas</b> (día de corte y de pago).' : '';
+      return;
+    }
     const opts = [1].concat(state.msiOptions);
     $('msi').innerHTML = opts.map((n) =>
       `<button class="chip${n === state.msi ? ' sel' : ''}" data-n="${n}">${n === 1 ? 'Contado' : n + ' meses'}</button>`).join('');
@@ -334,10 +352,10 @@
     const card = cardOf(state.method);
     if (!card) return;
     const ds = $('date').value || state.today;
-    $('due-hint').innerHTML = `💳 Corte día ${card.cutDay} · esta compra se paga el <b>${nice(dueForDate(card, ds), true)}</b>`;
+    $('due-hint').innerHTML = `💳 ${esc(card.name)} · corte día ${card.cutDay} · esta compra se paga el <b>${nice(dueForDate(card, ds), true)}</b>`;
     const amount = parseAmount($('amount').value);
     if (state.msi > 1) {
-      const monthly = amount > 0 ? Math.floor(amount * 100 / state.msi) / 100 : 0;
+      const monthly = amount > 0 ? Math.floor(Math.round(amount * 100) / state.msi) / 100 : 0;
       const p = parseYmd(ds); const end = parseYmd(ymdStr(p.y, p.m + state.msi - 1, p.d));
       $('msi-hint').innerHTML = amount > 0
         ? `<b>${state.msi} pagos de ${money(monthly)}</b> · de ${MESES[p.m]} ${p.y} a ${MESES[end.m]} ${end.y}. Cada pago se registra en su mes.`
@@ -352,6 +370,10 @@
   });
   $('methods').addEventListener('click', (e) => {
     const b = e.target.closest('.chip'); if (!b) return;
+    state.pay = b.dataset.key; state.msi = 1; renderMethods();
+  });
+  $('card-pick').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip'); if (!b) return;
     state.method = b.dataset.name; state.msi = 1; renderMethods();
   });
   $('msi').addEventListener('click', (e) => {
@@ -365,6 +387,7 @@
     const amount = parseAmount($('amount').value);
     if (!(amount > 0)) { toast('Escribe un monto'); $('amount').focus(); return; }
     if (!state.cat) { toast('Elige una categoría'); return; }
+    if (!state.method) { toast('Agrega tu tarjeta en la pestaña Tarjetas'); return; }
     const btn = $('save'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'Guardando…';
     try {
       const r = await call('api_add', {
@@ -534,8 +557,6 @@
     state.msiPlans = r.msi || [];
     state.summary = r.summary || state.summary;
     if (r.month && (!state.month || r.month.ym === state.month.ym || !fromAdd)) state.month = r.month;
-    const names = state.methods.concat(state.cards.map((c) => c.name));
-    if (!names.includes(state.method)) state.method = names[0];
     renderCats(); renderMethods(); renderMonth(); renderCards(); renderSummary();
   }
 
