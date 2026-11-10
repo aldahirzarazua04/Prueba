@@ -11,7 +11,12 @@ Usan los datos reales de `data_DanuStore_Equipo6_Mensual.csv` (21,840 registros)
 | `data/danustore_data.js` | Datos agregados + predicciones + pesos de la Red Neuronal (lo generó `scripts/generar_datos.py`). |
 | `scripts/generar_datos.py` | Reproduce la Parte A y la Parte B del notebook y exporta el `.js`. |
 
-Para abrirlos basta con doble clic en el `.html` (necesitan internet para cargar ECharts y las fuentes).
+**Para abrirlos usa la carpeta `dist/`:** `DanuStore_Tablero1_Descriptivo.html` y `DanuStore_Tablero2_MachineLearning.html`
+traen todo adentro (estilos, datos y la librería de gráficas). Se descargan y se abren con doble clic, sin internet.
+GitHub muestra el código de un `.html` en vez de abrirlo, así que hay que descargarlo (botón *Download raw file*).
+
+Los archivos de la raíz son el código fuente; para regenerar `dist/` después de un cambio:
+`python scripts/empaquetar.py`.
 
 ## Interactividad
 
