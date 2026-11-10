@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DanuStore Situación Actual</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/danu.css">
+<style>
+  .grid-desc { grid-template-columns: 1.35fr 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { font: 500 11px var(--font-body); color: var(--ink-2); background: var(--surface-2); border: 0; padding: 3px 8px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+  .reading { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 12px; font-size: 12.5px; color: var(--ink-2); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .reading b { color: var(--ink); }
+  .reading .tag { font: 600 10.5px var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  #tblTop tbody tr { cursor: default; }
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <span class="eyebrow">Equipo 6 · Nexxus Consulting · Tablero 1 de 2</span>
+      <h1>DanuStore · <em>Situación actual</em> de inventario y ventas</h1>
+    </div>
+    <nav class="nav" aria-label="Tableros">
+      <a href="tablero_descriptivo.html" aria-current="page">1 · Descriptivo</a>
+      <a href="tablero_machine_learning.html">2 · Machine Learning</a>
+    </nav>
+  </div>
+
+  <div class="filters" role="toolbar" aria-label="Filtros">
+    <div class="fgroup" id="fReg"></div>
+    <div class="fgroup" id="fCat"></div>
+    <div class="fgroup" id="fYear"></div>
+    <span class="active-filters" id="extraFilters"></span>
+    <button class="btn reset" id="btnReset" type="button">Quitar filtros</button>
+  </div>
+
+  <section class="kpis" aria-label="Datos duros">
+    <div class="kpi"><span class="k">Ventas</span><span class="v" id="kVentas">–</span><span class="n" id="kVentasN"></span></div>
+    <div class="kpi"><span class="k">Unidades vendidas</span><span class="v" id="kUnid">–</span><span class="n" id="kUnidN"></span></div>
+    <div class="kpi alert"><span class="k">Cumplimiento de la venta esperada</span><span class="v" id="kCumpl">–</span><span class="n">vendidas ÷ esperadas</span></div>
+    <div class="kpi alert"><span class="k">Meses de inventario</span><span class="v" id="kMeses">–</span><span class="n" id="kMesesN"></span></div>
+    <div class="kpi"><span class="k">Stock frente a la venta</span><span class="v" id="kStock">–</span><span class="n">veces lo que se vende al mes</span></div>
+    <div class="kpi alert"><span class="k">Registros en nivel crítico</span><span class="v" id="kCrit">–</span><span class="n" id="kCritN"></span></div>
+  </section>
+
+  <main class="grid grid-desc">
+    <article class="card" style="grid-column:1;grid-row:1">
+      <header><h2>Unidades esperadas, en stock y vendidas por mes</h2><span class="code">D1</span></header>
+      <p class="sub">Clic en un mes para filtrar todo el tablero. El pronóstico de demanda supera por mucho a la venta real.</p>
+      <div class="chart" id="cTrend" role="img" aria-label="Línea mensual de unidades esperadas, stock y vendidas"></div>
+    </article>
+    <article class="card" style="grid-column:2;grid-row:1">
+      <header><h2>Meses de inventario por región</h2><span class="code">D2</span></header>
+      <p class="sub">Stock ÷ venta mensual. Saludable: 1 a 3 meses (30–90 días). Clic en una barra para filtrar.</p>
+      <div class="chart" id="cRegion" role="img" aria-label="Barras de meses de inventario por región"></div>
+    </article>
+    <article class="card" style="grid-column:3;grid-row:1">
+      <header><h2>Nivel de sobrestock actual por región</h2><span class="code">D3</span></header>
+      <p class="sub">Cortes por cuartiles: Bajo ≤5.4 · Medio 5.4–8.8 · Alto 8.8–12.6 · Crítico &gt;12.6 meses.</p>
+      <div class="chart" id="cNivel" role="img" aria-label="Barras apiladas del nivel de sobrestock por región"></div>
+    </article>
+    <article class="card" style="grid-column:1;grid-row:2">
+      <header>
+        <h2 id="subTitle">Subcategorías</h2>
+        <span class="seg" role="group" aria-label="Métrica de subcategoría">
+          <button type="button" id="mVentas" aria-pressed="true">Ventas</button>
+          <button type="button" id="mMeses" aria-pressed="false">Meses de inventario</button>
+        </span>
+        <span class="code">D4</span>
+      </header>
+      <p class="sub">Color por categoría. Clic en una barra para filtrar por subcategoría.</p>
+      <div class="chart" id="cSub" role="img" aria-label="Barras por subcategoría"></div>
+    </article>
+    <article class="card" style="grid-column:2;grid-row:2">
+      <header><h2>El % planeado de DanuStore no detecta el sobrestock</h2><span class="code">D5</span></header>
+      <p class="sub">Nivel real de sobrestock según el indicador actual <code>percentage</code> (stock ÷ esperado).</p>
+      <div class="chart" id="cPct" role="img" aria-label="Barras apiladas de nivel real por banda de porcentaje planeado"></div>
+    </article>
+    <article class="card" style="grid-column:3;grid-row:2">
+      <header><h2>Producto-región con más meses de inventario</h2><span class="code">D6</span></header>
+      <p class="sub" id="topSub">Promedio de la selección actual.</p>
+      <div class="tablewrap">
+        <table id="tblTop">
+          <thead><tr><th>Producto</th><th>Región</th><th class="num">Meses inv.</th><th class="num">% planeado</th><th>Nivel</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </article>
+  </main>
+
+  <div class="reading" aria-live="polite"><span class="tag">Lectura del agente</span><span id="reading"></span></div>
+  <div class="foot">
+    <span>Fuente: data_DanuStore_Equipo6_Mensual.csv · 21,840 registros · 7 regiones × 130 productos × 24 meses (ene 2024 – dic 2025)</span>
+    <span>Meses de inventario = stock ÷ venta diaria ÷ 30.4</span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script src="data/danustore_data.js"></script>
+<script src="assets/danu-common.js"></script>
+<script>
+(function () {
+  const { D, REG_CORTO, CAT_ES, fmt, chips, chart, drawAll, base, axis } = DanuUI;
+  const R = D.dims.regions, C = D.dims.cats, S = D.dims.subcats, NIV = D.dims.niveles;
+  const prodById = {}; D.dims.products.forEach((p) => (prodById[p.id] = p));
+  const st = { r: null, c: null, s: null, y: null, t: null, metric: "ventas" };
+
+  // ---- filtros ----
+  const fr = chips({ el: document.getElementById("fReg"), id: "reg", label: "Región", items: R.map((r, i) => ({ v: i, label: REG_CORTO[r] })), get: () => st.r, onChange: (v) => set({ r: v }) });
+  const fc = chips({ el: document.getElementById("fCat"), id: "cat", label: "Categoría", items: C.map((c, i) => ({ v: i, label: CAT_ES[c] })), get: () => st.c, onChange: (v) => set({ c: v, s: v === null ? st.s : (st.s !== null && S[st.s].c !== v ? null : st.s) }) });
+  const fy = chips({ el: document.getElementById("fYear"), id: "yr", label: "Año", items: [{ v: 0, label: "2024" }, { v: 1, label: "2025" }], get: () => st.y, onChange: (v) => set({ y: v, t: null }) });
+  document.getElementById("btnReset").addEventListener("click", () => set({ r: null, c: null, s: null, y: null, t: null }));
+  const segV = document.getElementById("mVentas"), segM = document.getElementById("mMeses");
+  segV.addEventListener("click", () => set({ metric: "ventas" }));
+  segM.addEventListener("click", () => set({ metric: "meses" }));
+
+  function set(p) { Object.assign(st, p); render(); }
+
+  // ---- filtrado ----
+  const yearOf = (t) => (t < 12 ? 0 : 1);
+  function passDesc(row, skip) {
+    const [r, s, t] = row;
+    if (skip !== "r" && st.r !== null && r !== st.r) return false;
+    if (skip !== "c" && st.c !== null && S[s].c !== st.c) return false;
+    if (skip !== "s" && st.s !== null && s !== st.s) return false;
+    if (skip !== "t") {
+      if (st.y !== null && yearOf(t) !== st.y) return false;
+      if (st.t !== null && t !== st.t) return false;
+    }
+    return true;
+  }
+  function passPred(row) {
+    const [r, pid, t] = row, s = prodById[pid].s;
+    if (st.r !== null && r !== st.r) return false;
+    if (st.c !== null && S[s].c !== st.c) return false;
+    if (st.s !== null && s !== st.s) return false;
+    if (st.y !== null && yearOf(t) !== st.y) return false;
+    if (st.t !== null && t !== st.t) return false;
+    return true;
+  }
+  function agg(rows) {
+    const a = { sold: 0, exp: 0, stock: 0, sales: 0, daily: 0, n: [0, 0, 0, 0] };
+    rows.forEach((x) => { a.sold += x[3]; a.exp += x[4]; a.stock += x[5]; a.sales += x[6]; a.daily += x[8]; for (let k = 0; k < 4; k++) a.n[k] += x[9 + k]; });
+    a.meses = a.daily ? a.stock / a.daily / 30.4 : 0;
+    a.total = a.n.reduce((p, q) => p + q, 0);
+    return a;
+  }
+
+  // ---- gráficas ----
+  let cur = {};
+  const gTrend = chart("cTrend", (t) => {
+    const rows = D.desc.filter((x) => passDesc(x, "t"));
+    const e = new Array(24).fill(0), s = new Array(24).fill(0), v = new Array(24).fill(0);
+    rows.forEach((x) => { e[x[2]] += x[4]; s[x[2]] += x[5]; v[x[2]] += x[3]; });
+    const cats = D.dims.months.map((_, i) => fmt.monthShort(i));
+    const mark = [];
+    if (st.y !== null) mark.push([{ xAxis: st.y * 12 }, { xAxis: st.y * 12 + 11 }]);
+    if (st.t !== null) mark.push([{ xAxis: st.t }, { xAxis: st.t }]);
+    const line = (name, data, color, extra) => Object.assign({ name, type: "line", data, symbol: "circle", symbolSize: 5, showSymbol: false, lineStyle: { width: 2, color }, itemStyle: { color }, emphasis: { focus: "series" } }, extra || {});
+    return Object.assign(base(t), {
+      grid: { left: 52, right: 44, top: 30, bottom: 26 },
+      legend: { top: 0, left: 0, textStyle: { color: t.ink2, fontSize: 11 }, itemWidth: 14, itemHeight: 3 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "axis", valueFormatter: (x) => fmt.int(x) + " u." }),
+      xAxis: axis(t, { type: "category", data: cats, boundaryGap: false, axisLabel: { color: t.ink3, fontSize: 10, interval: 2 } }),
+      yAxis: axis(t, { type: "value", axisLabel: { color: t.ink3, fontSize: 10, formatter: (x) => (x >= 1e3 ? x / 1e3 + " k" : x) } }),
+      series: [
+        line("Esperadas (pronóstico)", e, t.s[1]),
+        line("Stock", s, t.ink3, { lineStyle: { width: 2, color: t.ink3, type: "dashed" } }),
+        line("Vendidas", v, t.s[0], { areaStyle: { color: t.s[0], opacity: 0.12 }, endLabel: { show: true, color: t.ink2, fontSize: 10, formatter: (p) => fmt.int(p.value) },
+          markArea: { silent: true, itemStyle: { color: t.accent, opacity: 0.08 }, data: mark } })
+      ]
+    });
+  });
+  gTrend.c.getZr().on("click", (ev) => {
+    const p = gTrend.c.convertFromPixel({ gridIndex: 0 }, [ev.offsetX, ev.offsetY]);
+    if (!p) return; const i = Math.round(p[0]); if (i < 0 || i > 23) return;
+    set({ t: st.t === i ? null : i, y: null });
+  });
+
+  const gRegion = chart("cRegion", (t) => {
+    const rows = D.desc.filter((x) => passDesc(x, "r"));
+    const data = R.map((_, i) => { const a = agg(rows.filter((x) => x[0] === i)); return { i, v: a.meses }; }).sort((a, b) => a.v - b.v);
+    return Object.assign(base(t), {
+      grid: { left: 96, right: 40, top: 6, bottom: 24 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: (p) => `<b>${R[p.data.i]}</b><br>${fmt.d1(p.value)} meses (${fmt.int(p.value * 30.4)} días)` }),
+      xAxis: axis(t, { type: "value", name: "meses", nameLocation: "end", nameGap: 4 }),
+      yAxis: axis(t, { type: "category", data: data.map((d) => REG_CORTO[R[d.i]]), splitLine: { show: false }, axisLabel: { color: t.ink2, fontSize: 11 } }),
+      series: [{
+        type: "bar", barWidth: "58%", cursor: "pointer",
+        data: data.map((d) => ({ value: d.v, i: d.i, itemStyle: { color: st.r === null || st.r === d.i ? t.seq[2] : t.seq[0], borderRadius: [0, 4, 4, 0] } })),
+        label: { show: true, position: "right", color: t.ink2, fontSize: 11, formatter: (p) => fmt.d1(p.value) },
+        markLine: { silent: true, symbol: "none", lineStyle: { color: t.lvl[0], type: "dashed" }, label: { color: t.ink3, fontSize: 10, formatter: "3 meses" }, data: [{ xAxis: 3 }] }
+      }]
+    });
+  });
+  gRegion.c.on("click", (p) => set({ r: st.r === p.data.i ? null : p.data.i }));
+
+  const gNivel = chart("cNivel", (t) => {
+    const rows = D.desc.filter((x) => passDesc(x, "r"));
+    const per = R.map((_, i) => agg(rows.filter((x) => x[0] === i)));
+    const order = R.map((_, i) => i).sort((a, b) => per[a].n[3] / (per[a].total || 1) - per[b].n[3] / (per[b].total || 1));
+    return Object.assign(base(t), {
+      grid: { left: 96, right: 10, top: 26, bottom: 22 },
+      legend: { top: 0, left: 0, textStyle: { color: t.ink2, fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (x) => fmt.pct(x, 0) }),
+      xAxis: axis(t, { type: "value", max: 1, axisLabel: { color: t.ink3, fontSize: 10, formatter: (x) => x * 100 + "%" } }),
+      yAxis: axis(t, { type: "category", data: order.map((i) => REG_CORTO[R[i]]), splitLine: { show: false }, axisLabel: { color: t.ink2, fontSize: 11 } }),
+      series: NIV.map((n, k) => ({
+        name: n, type: "bar", stack: "n", barWidth: "58%", cursor: "pointer",
+        itemStyle: { color: t.lvl[k], borderColor: t.surface, borderWidth: 1, opacity: 1 },
+        data: order.map((i) => ({ value: per[i].total ? per[i].n[k] / per[i].total : 0, i, itemStyle: { opacity: st.r === null || st.r === i ? 1 : 0.3 } })),
+        label: { show: k === 3, color: t.surface, fontSize: 10, fontWeight: 600, formatter: (p) => (p.value > 0.08 ? fmt.pct(p.value, 0) : "") }
+      }))
+    });
+  });
+  gNivel.c.on("click", (p) => set({ r: st.r === p.data.i ? null : p.data.i }));
+
+  const gSub = chart("cSub", (t) => {
+    const rows = D.desc.filter((x) => passDesc(x, "s"));
+    const data = S.map((sc, i) => { const a = agg(rows.filter((x) => x[1] === i)); return { i, cat: sc.c, v: st.metric === "ventas" ? a.sales : a.meses, has: a.daily > 0 }; })
+      .filter((d) => d.has).sort((a, b) => b.v - a.v);
+    const catColor = [t.s[0], t.s[1], t.s[2], t.seq[3]];
+    return Object.assign(base(t), {
+      grid: { left: 54, right: 10, top: 28, bottom: 30 },
+      legend: { top: 0, left: 0, data: C.map((c) => CAT_ES[c]), textStyle: { color: t.ink2, fontSize: 11 }, itemWidth: 10, itemHeight: 10, selectedMode: false },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: (p) => `<b>${S[p.data.i].n}</b> · ${CAT_ES[C[p.data.cat]]}<br>` + (st.metric === "ventas" ? fmt.money(p.value) : fmt.d1(p.value) + " meses") }),
+      xAxis: axis(t, { type: "category", data: data.map((d) => S[d.i].n), axisLabel: { color: t.ink2, fontSize: 10, interval: 0, rotate: 30 } }),
+      yAxis: axis(t, { type: "value", axisLabel: { color: t.ink3, fontSize: 10, formatter: (x) => (st.metric === "ventas" ? fmt.money(x) : x) } }),
+      series: [
+        { type: "bar", barWidth: "60%", cursor: "pointer",
+          data: data.map((d) => ({ value: d.v, i: d.i, cat: d.cat, itemStyle: { color: catColor[d.cat], opacity: st.s === null || st.s === d.i ? 1 : 0.3, borderRadius: [4, 4, 0, 0] } })) },
+        ...C.map((c, k) => ({ name: CAT_ES[c], type: "bar", data: [], itemStyle: { color: catColor[k] } }))
+      ]
+    });
+  });
+  gSub.c.on("click", (p) => { if (p.data && p.data.i !== undefined) set({ s: st.s === p.data.i ? null : p.data.i }); });
+
+  const gPct = chart("cPct", (t) => {
+    const bands = ["≤105% (normal)", "105–120%", ">120% (muy alto)"];
+    const cnt = bands.map(() => [0, 0, 0, 0]);
+    D.pred.forEach((x) => { if (!passPred(x)) return; const p = x[4]; const b = p <= 105 ? 0 : p <= 120 ? 1 : 2; cnt[b][x[6]]++; });
+    const tot = cnt.map((c) => c.reduce((a, b) => a + b, 0) || 1);
+    return Object.assign(base(t), {
+      grid: { left: 104, right: 10, top: 26, bottom: 22 },
+      legend: { top: 0, left: 0, textStyle: { color: t.ink2, fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "axis", axisPointer: { type: "shadow" },
+        formatter: (ps) => `<b>% planeado ${ps[0].name}</b><br>` + ps.map((p) => `${p.marker}${p.seriesName}: ${fmt.pct(p.value, 0)}`).join("<br>") + `<br><span style="color:${t.ink3}">${fmt.int(tot[ps[0].dataIndex])} registros</span>` }),
+      xAxis: axis(t, { type: "value", max: 1, axisLabel: { color: t.ink3, fontSize: 10, formatter: (x) => x * 100 + "%" } }),
+      yAxis: axis(t, { type: "category", data: bands, inverse: true, splitLine: { show: false }, axisLabel: { color: t.ink2, fontSize: 11 } }),
+      series: NIV.map((n, k) => ({
+        name: n, type: "bar", stack: "p", barWidth: "55%", itemStyle: { color: t.lvl[k], borderColor: t.surface, borderWidth: 1 },
+        data: cnt.map((c, b) => c[k] / tot[b]),
+        label: { show: true, color: k === 1 ? t.ink : t.surface, fontSize: 10, fontWeight: 600, formatter: (p) => (p.value > 0.09 ? fmt.pct(p.value, 0) : "") }
+      }))
+    });
+  });
+
+  function renderTable() {
+    const acc = new Map();
+    D.pred.forEach((x) => {
+      if (!passPred(x)) return;
+      const k = x[0] * 1000 + x[1]; let a = acc.get(k);
+      if (!a) { a = { r: x[0], pid: x[1], m: 0, p: 0, n: 0, lastT: -1, lvl: 0 }; acc.set(k, a); }
+      a.m += x[5]; a.p += x[4]; a.n++; if (x[2] > a.lastT) { a.lastT = x[2]; a.lvl = x[6]; }
+    });
+    const list = [...acc.values()].map((a) => ({ ...a, m: a.m / a.n, p: a.p / a.n })).sort((a, b) => b.m - a.m).slice(0, 14);
+    const lvlVar = ["--good", "--warn", "--serious", "--crit"];
+    document.querySelector("#tblTop tbody").innerHTML = list.map((a) =>
+      `<tr><td>${prodById[a.pid].n}</td><td>${REG_CORTO[R[a.r]]}</td><td class="num">${fmt.d1(a.m)}</td><td class="num">${fmt.d1(a.p)}%</td>` +
+      `<td><span class="lvl" style="--c:var(${lvlVar[a.lvl]})">${NIV[a.lvl]}</span></td></tr>`).join("") ||
+      `<tr><td colspan="5">Sin registros con estos filtros.</td></tr>`;
+    document.getElementById("topSub").textContent = `Top 14 de ${fmt.int(acc.size)} producto-región en la selección · nivel del último mes.`;
+  }
+
+  function renderKpis() {
+    const a = agg(D.desc.filter((x) => passDesc(x)));
+    cur = a;
+    document.getElementById("kVentas").textContent = fmt.money(a.sales);
+    document.getElementById("kVentasN").textContent = "MXN a precio de venta";
+    document.getElementById("kUnid").textContent = fmt.int(a.sold);
+    document.getElementById("kUnidN").textContent = "de " + fmt.int(a.exp) + " esperadas";
+    document.getElementById("kCumpl").textContent = a.exp ? fmt.pct(a.sold / a.exp) : "–";
+    document.getElementById("kMeses").textContent = fmt.d1(a.meses);
+    document.getElementById("kMesesN").textContent = fmt.int(a.meses * 30.4) + " días · saludable: 30–90";
+    document.getElementById("kStock").textContent = a.sold ? fmt.d1(a.stock / a.sold) + "×" : "–";
+    document.getElementById("kCrit").textContent = a.total ? fmt.pct(a.n[3] / a.total) : "–";
+    document.getElementById("kCritN").textContent = "Alto + Crítico: " + (a.total ? fmt.pct((a.n[2] + a.n[3]) / a.total, 0) : "–");
+  }
+
+  function renderReading() {
+    const rows = D.desc.filter((x) => passDesc(x, "r"));
+    const per = R.map((_, i) => ({ i, a: agg(rows.filter((x) => x[0] === i)) })).filter((d) => d.a.daily > 0).sort((p, q) => q.a.meses - p.a.meses);
+    const a = cur;
+    if (!a.exp) { document.getElementById("reading").textContent = "No hay registros con estos filtros."; return; }
+    const worst = per[0], best = per[per.length - 1];
+    document.getElementById("reading").innerHTML =
+      `En la selección se vende <b>${fmt.pct(a.sold / a.exp)}</b> de lo esperado y el stock alcanza para <b>${fmt.d1(a.meses)} meses</b>, ` +
+      `${a.meses > 3 ? "<b>" + fmt.d1(a.meses / 3) + " veces</b> el límite saludable de 3 meses" : "dentro del rango saludable"}. ` +
+      (per.length > 1 ? `La región con más inventario por vender es <b>${R[worst.i]}</b> (${fmt.d1(worst.a.meses)} meses) y la de mejor rotación <b>${R[best.i]}</b> (${fmt.d1(best.a.meses)}). ` : "") +
+      `${fmt.pct((a.n[2] + a.n[3]) / a.total, 0)} de los registros están en nivel Alto o Crítico.`;
+  }
+
+  function render() {
+    fr.sync(); fc.sync(); fy.sync();
+    segV.setAttribute("aria-pressed", String(st.metric === "ventas"));
+    segM.setAttribute("aria-pressed", String(st.metric === "meses"));
+    document.getElementById("subTitle").textContent = st.metric === "ventas" ? "Ventas por subcategoría" : "Meses de inventario por subcategoría";
+    const extra = [];
+    if (st.s !== null) extra.push("Subcategoría: " + S[st.s].n);
+    if (st.t !== null) extra.push("Mes: " + fmt.month(st.t));
+    document.getElementById("extraFilters").textContent = extra.length ? "También filtrado por · " + extra.join(" · ") : "";
+    renderKpis(); renderTable(); renderReading(); drawAll();
+  }
+  render();
+})();
+</script>
+</html>

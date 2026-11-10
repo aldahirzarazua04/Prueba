@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DanuStore Decisiones ML</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/danu.css">
+<style>
+  .grid-ml { grid-template-columns: 1.15fr 0.85fr 1.05fr 1.2fr; grid-template-rows: 1fr 1fr; }
+  .case { gap: 6px; overflow: auto; }
+  .case-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+  .case-head .name { font: 700 18px/1.15 var(--font-display); }
+  .case-head .where { color: var(--ink-2); font-size: 12px; }
+  .mini { width: 100%; height: 118px; }
+  .mini.tall { height: 150px; }
+  .reco { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+  .reco b { color: var(--ink); }
+  .reco .tag { display: block; font: 600 10.5px var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 3px; }
+  .sim { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; }
+  .sim label { color: var(--ink-2); }
+  .sim output { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 64px; text-align: right; }
+  .sim input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .sim-res { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+  .h3 { font: 700 13px var(--font-display); letter-spacing: .02em; color: var(--ink); margin: 2px 0 0; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .h3 small { font: 400 11px var(--font-body); color: var(--ink-3); }
+  .kpi .v small { font-size: 15px; font-weight: 600; color: var(--ink-2); }
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <span class="eyebrow">Equipo 6 · Nexxus Consulting · Tablero 2 de 2</span>
+      <h1>DanuStore · <em>Centro de decisiones</em> con Machine Learning</h1>
+    </div>
+    <nav class="nav" aria-label="Tableros">
+      <a href="tablero_descriptivo.html">1 · Descriptivo</a>
+      <a href="tablero_machine_learning.html" aria-current="page">2 · Machine Learning</a>
+    </nav>
+  </div>
+
+  <div class="filters" role="toolbar" aria-label="Filtros">
+    <div class="fgroup"><span class="lbl">Mes t</span>
+      <select id="selMes" aria-label="Mes desde el que se pronostica"></select>
+    </div>
+    <div class="fgroup" id="fReg"></div>
+    <div class="fgroup" id="fClu"></div>
+    <div class="fgroup" id="fCat"></div>
+    <div class="fgroup" id="fLvl"></div>
+    <span class="active-filters" id="extraFilters"></span>
+    <button class="btn reset" id="btnReset" type="button">Quitar filtros</button>
+  </div>
+
+  <section class="kpis" aria-label="Datos duros">
+    <div class="kpi"><span class="k">Red Neuronal (MLP) · F1 macro</span><span class="v" id="kF1">–</span><span class="n" id="kF1N"></span></div>
+    <div class="kpi"><span class="k">K-means (k = 3) · silueta</span><span class="v" id="kSil">–</span><span class="n" id="kSilN"></span></div>
+    <div class="kpi alert"><span class="k">Pronóstico crítico</span><span class="v" id="kCrit">–</span><span class="n" id="kCritN"></span></div>
+    <div class="kpi"><span class="k">Pronóstico alto + crítico</span><span class="v" id="kAC">–</span><span class="n" id="kACN"></span></div>
+    <div class="kpi alert"><span class="k">Dinero detenido</span><span class="v" id="kMoney">–</span><span class="n" id="kMoneyN"></span></div>
+    <div class="kpi"><span class="k">Confianza media</span><span class="v" id="kConf">–</span><span class="n" id="kConfN"></span></div>
+  </section>
+
+  <main class="grid grid-ml">
+    <article class="card" style="grid-column:1;grid-row:1">
+      <header><h2>Clusters producto-región (biplot PCA)</h2><span class="code">M1</span></header>
+      <p class="sub">K-means C · cobertura, precio y stock. PC1 + PC2 = 85% de la información. Clic en un punto para abrir el caso.</p>
+      <div class="chart" id="cBiplot" role="img" aria-label="Dispersión de los 910 producto-región por cluster"></div>
+    </article>
+    <article class="card" style="grid-column:2;grid-row:1">
+      <header><h2>Dinero detenido por cluster</h2><span class="code">M2</span></header>
+      <p class="sub">(stock − venta) × precio, promedio 24 meses. Clic para filtrar.</p>
+      <div class="chart" id="cMoney" role="img" aria-label="Barras de dinero detenido por cluster"></div>
+    </article>
+    <article class="card" style="grid-column:3;grid-row:1">
+      <header><h2>Matriz de acción: demanda × nivel pronosticado</h2><span class="code">M3</span></header>
+      <p class="sub" id="matSub">Clic en una celda para ver esos casos en la tabla.</p>
+      <div class="chart" id="cMatrix" role="img" aria-label="Mapa de calor de demanda esperada contra nivel pronosticado"></div>
+    </article>
+    <article class="card" style="grid-column:1;grid-row:2">
+      <header><h2>Riesgo pronosticado: región × subcategoría</h2><span class="code">M4</span></header>
+      <p class="sub">Nivel medio pronosticado (0 = Bajo … 3 = Crítico). Clic para filtrar.</p>
+      <div class="chart" id="cHeat" role="img" aria-label="Mapa de calor de nivel pronosticado por región y subcategoría"></div>
+    </article>
+    <article class="card" style="grid-column:2 / span 2;grid-row:2">
+      <header><h2>Casos a atender, de mayor a menor riesgo</h2><span class="code">M5</span></header>
+      <p class="sub" id="tblSub"></p>
+      <div class="tablewrap">
+        <table id="tblCases">
+          <thead><tr><th>Producto</th><th>Región</th><th>Cluster</th><th>Pronóstico</th><th class="num">Confianza</th><th>Demanda</th><th>Acción recomendada</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </article>
+    <article class="card case" style="grid-column:4;grid-row:1 / span 2" aria-live="polite">
+      <header><h2>Caso seleccionado · agente de decisión</h2><span class="code">M6</span></header>
+      <div class="case-head">
+        <span class="name" id="caseName">–</span>
+        <span class="pill" id="caseClu"></span>
+      </div>
+      <div class="where" id="caseWhere"></div>
+      <div class="h3">Probabilidad por nivel <small id="caseWin"></small></div>
+      <div class="mini" id="cProb" role="img" aria-label="Probabilidad de cada nivel de sobrestock"></div>
+      <div class="h3">Historial de meses de inventario <small>bandas = niveles</small></div>
+      <div class="mini tall" id="cHist" role="img" aria-label="Línea de meses de inventario de los 24 meses"></div>
+      <div class="reco"><span class="tag">Recomendación del agente</span><span id="caseReco"></span></div>
+      <div class="h3">Simulador de escenario <small>la Red Neuronal recalcula en vivo</small></div>
+      <div class="sim">
+        <label for="simExp">Unidades esperadas</label><input type="range" id="simExp" min="-60" max="60" step="5" value="0"><output id="oExp" for="simExp">–</output>
+        <label for="simPct">% planeado</label><input type="range" id="simPct" min="80" max="170" step="1" value="110"><output id="oPct" for="simPct">–</output>
+        <label for="simPrice">Precio</label><input type="range" id="simPrice" min="-40" max="20" step="5" value="0"><output id="oPrice" for="simPrice">–</output>
+      </div>
+      <div class="sim-res"><span>Con el escenario:</span><span id="simRes" class="lvl">–</span><button class="btn" id="simReset" type="button">Restablecer</button></div>
+    </article>
+  </main>
+
+  <div class="foot">
+    <span>Clustering: K-means (k-means++, n_init = 50, k = 3) sobre 910 producto-región · Clasificación: Red Neuronal MLP (64 neuronas, partición 70/30) sobre 19,110 registros</span>
+    <span>Pronóstico = nivel promedio de los meses t+1, t+2 y t+3 · Los últimos 3 meses son pronóstico a futuro</span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script src="data/danustore_data.js"></script>
+<script src="assets/danu-common.js"></script>
+<script>
+(function () {
+  const { D, MESES, REG_CORTO, CAT_ES, fmt, chips, chart, drawAll, drawOne, base, axis, tok } = DanuUI;
+  const R = D.dims.regions, C = D.dims.cats, S = D.dims.subcats, NIV = D.dims.niveles, CL = D.clu.nombres;
+  const DEM = ["Baja", "Media", "Alta"];
+  const ACC = [
+    ["Mantener stock mínimo", "Promoción ligera", "Promoción y frenar compras", "Liquidar o transferir"],
+    ["Mantener", "Monitorear", "Reducir el próximo pedido", "Transferir a otra región"],
+    ["Mantener o reabastecer", "Ajustar compras", "Revisar el pronóstico", "Redistribuir y revisar el pronóstico"]];
+  const LV = ["--good", "--warn", "--serious", "--crit"], CV = ["--s1", "--s2", "--s3"];
+  const prodById = {}; D.dims.products.forEach((p) => (prodById[p.id] = p));
+  const key = (r, pid) => r * 1000 + pid;
+  const prBy = new Map(); D.pr.forEach((x) => prBy.set(key(x[1], x[0]), x));
+  const series = new Map(); D.pred.forEach((x) => { const k = key(x[0], x[1]); if (!series.has(k)) series.set(k, []); series.get(k)[x[2]] = x; });
+  const LAST = D.dims.months.length - 1;
+  const st = { t: LAST, r: null, k: null, c: null, s: null, lvl: null, dem: null, sel: null };
+
+  // ---- filtros ----
+  const sel = document.getElementById("selMes");
+  D.dims.months.forEach((_, i) => {
+    const o = document.createElement("option"); o.value = i;
+    o.textContent = fmt.month(i) + (i > LAST - 3 ? " · pronóstico a futuro" : "");
+    sel.appendChild(o);
+  });
+  sel.value = st.t; sel.addEventListener("change", () => set({ t: +sel.value }));
+  const fr = chips({ el: document.getElementById("fReg"), id: "reg", label: "Región", items: R.map((r, i) => ({ v: i, label: REG_CORTO[r] })), get: () => st.r, onChange: (v) => set({ r: v }) });
+  const fk = chips({ el: document.getElementById("fClu"), id: "clu", label: "Cluster", items: CL.map((n, i) => ({ v: i, label: i + " · " + n, dot: `var(${CV[i]})` })), get: () => st.k, onChange: (v) => set({ k: v }) });
+  const fc = chips({ el: document.getElementById("fCat"), id: "cat", label: "Categoría", items: C.map((c, i) => ({ v: i, label: CAT_ES[c] })), get: () => st.c, onChange: (v) => set({ c: v, s: null }) });
+  const fl = chips({ el: document.getElementById("fLvl"), id: "lvl", label: "Pronóstico", items: NIV.map((n, i) => ({ v: i, label: n, dot: `var(${LV[i]})` })), get: () => st.lvl, onChange: (v) => set({ lvl: v }) });
+  document.getElementById("btnReset").addEventListener("click", () => set({ r: null, k: null, c: null, s: null, lvl: null, dem: null }));
+  function set(p) { Object.assign(st, p); render(); }
+
+  // ---- selección actual: un registro por producto-región en el mes t ----
+  function rowsAt(skip) {
+    const out = [];
+    D.pred.forEach((x) => {
+      if (x[2] !== st.t) return;
+      const pid = x[1], r = x[0], s = prodById[pid].s, pr = prBy.get(key(r, pid));
+      if (skip !== "r" && st.r !== null && r !== st.r) return;
+      if (skip !== "k" && st.k !== null && pr[2] !== st.k) return;
+      if (st.c !== null && S[s].c !== st.c) return;
+      if (skip !== "s" && st.s !== null && s !== st.s) return;
+      if (skip !== "m" && st.lvl !== null && x[8] !== st.lvl) return;
+      if (skip !== "m" && st.dem !== null && x[14] !== st.dem) return;
+      out.push({ x, pr, r, pid, s });
+    });
+    return out;
+  }
+  const conf = (x) => Math.max(x[9], x[10], x[11], x[12]) / 100;
+  const winLabel = (t) => { const a = (t + 1), b = (t + 3); const lab = (i) => { const y = 2024 + Math.floor(i / 12); return MESES[i % 12] + " " + y; }; return lab(a) + " – " + lab(b); };
+
+  // ---- M1 biplot ----
+  const gBip = chart("cBiplot", (t) => {
+    const inSel = new Set(rowsAt().map((o) => key(o.r, o.pid)));
+    const L = D.clu.loadings, sc = 3.2;
+    const arrows = Object.entries(L).map(([n, v]) => ({ n: { log_cobertura: "cobertura", precio: "precio", log_stock: "stock" }[n], x: v[0] * sc, y: v[1] * sc }));
+    const pts = (k) => D.pr.filter((p) => p[2] === k).map((p) => {
+      const on = inSel.has(key(p[1], p[0])), isSel = st.sel === key(p[1], p[0]);
+      return { value: [p[8], p[9]], k: key(p[1], p[0]), itemStyle: { opacity: on ? 0.85 : 0.12, borderColor: isSel ? t.ink : t.surface, borderWidth: isSel ? 2 : 0.5 }, symbolSize: isSel ? 14 : 7, z: isSel ? 10 : 2 };
+    });
+    return Object.assign(base(t), {
+      grid: { left: 36, right: 12, top: 26, bottom: 26 },
+      legend: { top: 0, left: 0, selectedMode: false, textStyle: { color: t.ink2, fontSize: 11 }, itemWidth: 10, itemHeight: 10, data: CL.map((n, i) => i + " · " + n) },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: (p) => {
+        if (!p.data || p.data.k === undefined) return p.data && p.data.tip ? p.data.tip : "";
+        const pr = prBy.get(p.data.k), prod = prodById[pr[0]];
+        return `<b>${prod.n}</b> · ${REG_CORTO[R[pr[1]]]}<br>Cluster ${pr[2]} · ${CL[pr[2]]}<br>Cobertura ${fmt.int(pr[3])} días · precio $${prod.p}<br>Stock ${fmt.int(pr[4])} · venta ${fmt.int(pr[5])} u./mes`; } }),
+      xAxis: axis(t, { type: "value", name: "PC1 · cobertura ↔ stock", nameLocation: "middle", nameGap: 16, axisLabel: { show: false }, splitLine: { show: false } }),
+      yAxis: axis(t, { type: "value", name: "PC2 · precio", nameLocation: "middle", nameGap: 14, axisLabel: { show: false }, splitLine: { show: false } }),
+      series: [
+        ...[0, 1, 2].map((k) => ({ name: k + " · " + CL[k], type: "scatter", data: pts(k), itemStyle: { color: t.s[k] }, cursor: "pointer", emphasis: { scale: 1.6 } })),
+        { type: "scatter", silent: false, symbol: "path://M2 0 L5 3 L8 0 L10 2 L7 5 L10 8 L8 10 L5 7 L2 10 L0 8 L3 5 L0 2 Z", symbolSize: 16, z: 20,
+          data: D.clu.centroides.map((c, k) => ({ value: [c.pc1, c.pc2], itemStyle: { color: t.s[k], borderColor: t.ink, borderWidth: 1.2 }, tip: `<b>Centroide cluster ${k}</b><br>${fmt.int(c.cobertura)} días · $${c.precio.toFixed(0)} · ${fmt.int(c.stock)} piezas · ${c.n} producto-región` })) },
+        ...arrows.map((a) => ({ type: "line", silent: true, symbol: ["none", "arrow"], symbolSize: 7, z: 15, data: [[0, 0], [a.x, a.y]], lineStyle: { color: t.ink2, width: 1.5 }, itemStyle: { color: t.ink2 },
+          endLabel: { show: true, formatter: a.n, color: t.ink, fontSize: 11, fontWeight: 600 } }))
+      ]
+    });
+  });
+  gBip.c.on("click", (p) => { if (p.data && p.data.k !== undefined) set({ sel: p.data.k }); });
+
+  // ---- M2 dinero detenido ----
+  const gMoney = chart("cMoney", (t) => {
+    const keys = new Set(rowsAt("k").map((o) => key(o.r, o.pid)));
+    const m = [0, 0, 0], n = [0, 0, 0];
+    D.pr.forEach((p) => { if (keys.has(key(p[1], p[0]))) { m[p[2]] += p[11]; n[p[2]]++; } });
+    return Object.assign(base(t), {
+      grid: { left: 10, right: 10, top: 22, bottom: 44 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: (p) => `<b>Cluster ${p.dataIndex} · ${CL[p.dataIndex]}</b><br>${fmt.money(p.value)} detenidos<br>${n[p.dataIndex]} producto-región · ${n[p.dataIndex] ? fmt.money(p.value / n[p.dataIndex]) : "–"} c/u<br><i>${D.clu.acciones[p.dataIndex]}</i>` }),
+      xAxis: axis(t, { type: "category", data: CL.map((c, i) => i + " · " + c.replace("Sobrestock ", "Sobrest. ")), axisLabel: { color: t.ink2, fontSize: 10, interval: 0, width: 80, overflow: "break" } }),
+      yAxis: axis(t, { type: "value", show: false }),
+      series: [{ type: "bar", barWidth: "55%", cursor: "pointer",
+        data: m.map((v, k) => ({ value: v, itemStyle: { color: t.s[k], opacity: st.k === null || st.k === k ? 1 : 0.3, borderRadius: [4, 4, 0, 0] } })),
+        label: { show: true, position: "top", color: t.ink, fontSize: 12, fontWeight: 600, formatter: (p) => fmt.money(p.value) + "\n{n|" + n[p.dataIndex] + " p-r}", rich: { n: { color: t.ink3, fontSize: 10, fontWeight: 400 } } } }]
+    });
+  });
+  gMoney.c.on("click", (p) => set({ k: st.k === p.dataIndex ? null : p.dataIndex }));
+
+  // ---- M3 matriz de acción ----
+  const gMat = chart("cMatrix", (t) => {
+    const rows = rowsAt("m"); const cnt = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    rows.forEach((o) => cnt[o.x[14]][o.x[8]]++);
+    const tot = rows.length || 1, max = Math.max(1, ...cnt.flat());
+    const data = []; cnt.forEach((row, d) => row.forEach((v, l) => data.push({ value: [l, d, v], label: { color: v / max > 0.5 ? t.surface : t.ink }, itemStyle: { borderColor: (st.dem === d && st.lvl === l) ? t.ink : t.surface, borderWidth: (st.dem === d && st.lvl === l) ? 2 : 2 } })));
+    return Object.assign(base(t), {
+      grid: { left: 54, right: 8, top: 8, bottom: 40 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: (p) => `<b>Demanda ${DEM[p.value[1]]} · ${NIV[p.value[0]]}</b><br>${p.value[2]} producto-región (${fmt.pct(p.value[2] / tot, 0)})<br>Acción: ${ACC[p.value[1]][p.value[0]]}` }),
+      xAxis: axis(t, { type: "category", data: NIV, name: "Nivel pronosticado", nameLocation: "middle", nameGap: 24, splitArea: { show: false }, axisLabel: { color: t.ink2, fontSize: 11 } }),
+      yAxis: axis(t, { type: "category", data: DEM, name: "Demanda esperada", nameLocation: "middle", nameGap: 40, axisLabel: { color: t.ink2, fontSize: 11 } }),
+      visualMap: { show: false, min: 0, max, inRange: { color: [t.seq[0], t.seq[1], t.seq[2], t.seq[3]] } },
+      series: [{ type: "heatmap", data, cursor: "pointer",
+        label: { show: true, fontSize: 10, lineHeight: 12, align: "center", width: 84, overflow: "break",
+          formatter: (p) => `{v|${p.value[2]}}\n${ACC[p.value[1]][p.value[0]]}`,
+          color: t.ink, rich: { v: { fontSize: 15, fontWeight: 700, lineHeight: 18, align: "center", fontFamily: t.fontDisplay } } } }]
+    });
+  });
+  gMat.c.on("click", (p) => { const [l, d] = p.value; const same = st.lvl === l && st.dem === d; set(same ? { lvl: null, dem: null } : { lvl: l, dem: d }); });
+
+  // ---- M4 heatmap región × subcategoría ----
+  const gHeat = chart("cHeat", (t) => {
+    const rows = rowsAt("r"); const sum = {}, n = {};
+    rows.forEach((o) => { if (st.s !== null && o.s !== st.s) return; const k = o.r + "_" + o.s; sum[k] = (sum[k] || 0) + o.x[8]; n[k] = (n[k] || 0) + 1; });
+    const subs = S.map((_, i) => i).filter((i) => st.c === null || S[i].c === st.c);
+    const data = []; R.forEach((_, r) => subs.forEach((s, j) => { const k = r + "_" + s; if (n[k]) data.push({ value: [j, r, +(sum[k] / n[k]).toFixed(2), n[k]], itemStyle: { opacity: st.r === null || st.r === r ? 1 : 0.35, borderColor: t.surface, borderWidth: 1.5 } }); }));
+    return Object.assign(base(t), {
+      grid: { left: 88, right: 8, top: 6, bottom: 56 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: (p) => `<b>${R[p.value[1]]} · ${S[subs[p.value[0]]].n}</b><br>Nivel medio ${p.value[2].toFixed(2)} (${NIV[Math.round(p.value[2])]})<br>${p.value[3]} productos` }),
+      xAxis: axis(t, { type: "category", data: subs.map((i) => S[i].n), axisLabel: { color: t.ink2, fontSize: 10, interval: 0, rotate: 40 } }),
+      yAxis: axis(t, { type: "category", data: R.map((r) => REG_CORTO[r]), inverse: true, axisLabel: { color: t.ink2, fontSize: 10.5 } }),
+      visualMap: { type: "continuous", min: 0, max: 3, dimension: 2, orient: "horizontal", left: "center", bottom: 0, itemHeight: 120, itemWidth: 8, text: ["Crítico", "Bajo"], textStyle: { color: t.ink3, fontSize: 10 }, inRange: { color: t.lvl } },
+      series: [{ type: "heatmap", data, cursor: "pointer", label: { show: subs.length <= 4, color: t.ink, fontSize: 10, formatter: (p) => p.value[2].toFixed(1) } }]
+    });
+  });
+  gHeat.c.on("click", (p) => {
+    const r = p.value[1], subs = S.map((_, i) => i).filter((i) => st.c === null || S[i].c === st.c), s = subs[p.value[0]];
+    const same = st.r === r && st.s === s; set(same ? { r: null, s: null } : { r, s });
+  });
+
+  // ---- M5 tabla ----
+  function renderTable(rows) {
+    const list = rows.slice().sort((a, b) => b.x[8] - a.x[8] || conf(b.x) - conf(a.x));
+    const show = list.slice(0, 250);
+    document.querySelector("#tblCases tbody").innerHTML = show.map((o) => {
+      const k = key(o.r, o.pid), x = o.x;
+      return `<tr tabindex="0" data-k="${k}" aria-selected="${st.sel === k}"><td>${prodById[o.pid].n}</td><td>${REG_CORTO[R[o.r]]}</td>` +
+        `<td><span class="lvl" style="--c:var(${CV[o.pr[2]]})">${o.pr[2]} · ${CL[o.pr[2]]}</span></td>` +
+        `<td><span class="lvl" style="--c:var(${LV[x[8]]})">${NIV[x[8]]}</span></td><td class="num">${fmt.pct(conf(x), 0)}</td><td>${DEM[x[14]]}</td><td class="wrap">${ACC[x[14]][x[8]]}</td></tr>`;
+    }).join("") || `<tr><td colspan="7">Sin casos con estos filtros. Prueba quitar alguno.</td></tr>`;
+    document.getElementById("tblSub").textContent = `${fmt.int(rows.length)} producto-región · pronóstico para ${winLabel(st.t)} desde ${fmt.month(st.t)}` + (rows.length > 250 ? " · se muestran los 250 de mayor riesgo" : "") + ". Clic en una fila para abrir el caso.";
+  }
+  document.querySelector("#tblCases tbody").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-k]"); if (tr) set({ sel: +tr.dataset.k }); });
+  document.querySelector("#tblCases tbody").addEventListener("keydown", (e) => { if (e.key === "Enter") { const tr = e.target.closest("tr[data-k]"); if (tr) set({ sel: +tr.dataset.k }); } });
+
+  // ---- Red Neuronal en el navegador (pesos exportados del modelo entrenado) ----
+  const M = D.mlp, fIdx = {}; M.features.forEach((f, i) => (fIdx[f] = i));
+  function mlp(r, s, ue, pct, price, mes) {
+    const x = new Array(M.features.length).fill(0);
+    x[0] = ue; x[1] = pct; x[2] = price; x[3] = mes;
+    const fr_ = fIdx["region_" + R[r]], fs_ = fIdx["subcategory_" + S[s].n];
+    if (fr_ !== undefined) x[fr_] = 1; if (fs_ !== undefined) x[fs_] = 1;
+    const xs = x.map((v, i) => (v - M.scaler_mean[i]) / M.scaler_scale[i]);
+    const h = M.b1.map((b, j) => { let z = b; for (let i = 0; i < xs.length; i++) z += xs[i] * M.W1[i][j]; return z > 0 ? z : 0; });
+    const o = M.b2.map((b, k) => { let z = b; for (let j = 0; j < h.length; j++) z += h[j] * M.W2[j][k]; return z; });
+    const mx = Math.max(...o), e = o.map((z) => Math.exp(z - mx)), se = e.reduce((a, b) => a + b, 0);
+    return e.map((v) => v / se);
+  }
+  window.__danuMLP = mlp;
+
+  // ---- M6 caso ----
+  let simProbs = null;
+  const gProb = chart("cProb", (t) => {
+    const s = st.sel !== null && series.get(st.sel)[st.t];
+    const p = s ? [s[9], s[10], s[11], s[12]].map((v) => v / 100) : [0, 0, 0, 0];
+    const ser = [{ name: "Modelo", type: "bar", barGap: "15%", barWidth: simProbs ? "34%" : "55%", data: p.map((v, k) => ({ value: v, itemStyle: { color: t.lvl[k], borderRadius: [3, 3, 0, 0] } })),
+      label: { show: true, position: "top", color: t.ink, fontSize: 11, fontWeight: 600, formatter: (q) => fmt.pct(q.value, 0) } }];
+    if (simProbs) ser.push({ name: "Escenario", type: "bar", barWidth: "34%", data: simProbs.map((v, k) => ({ value: v, itemStyle: { color: t.surface2, borderColor: t.lvl[k], borderWidth: 1.5, borderType: "dashed", borderRadius: [3, 3, 0, 0] } })),
+      label: { show: true, position: "top", color: t.ink2, fontSize: 10, formatter: (q) => fmt.pct(q.value, 0) } });
+    return Object.assign(base(t), {
+      grid: { left: 6, right: 6, top: 18, bottom: 20 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v) => fmt.pct(v, 1) }),
+      xAxis: axis(t, { type: "category", data: NIV, axisLabel: { color: t.ink2, fontSize: 11 } }),
+      yAxis: axis(t, { type: "value", max: 1.15, show: false }), series: ser
+    });
+  });
+  const gHist = chart("cHist", (t) => {
+    const arr = st.sel !== null ? series.get(st.sel) : [];
+    const cuts = D.dims.cortes, top = Math.ceil(Math.max(16, ...arr.map((x) => x[5])) * 1.05 / 5) * 5;
+    const bands = [[0, cuts[0]], [cuts[0], cuts[1]], [cuts[1], cuts[2]], [cuts[2], top]];
+    return Object.assign(base(t), {
+      grid: { left: 30, right: 8, top: 8, bottom: 22 },
+      tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: (ps) => { const x = arr[ps[0].dataIndex]; return `<b>${fmt.month(ps[0].dataIndex)}</b><br>${fmt.d1(x[5])} meses · actual ${NIV[x[6]]}<br>Pronóstico t+1…t+3: ${NIV[x[8]]}` + (x[7] >= 0 ? ` · real ${NIV[x[7]]}` : " · aún sin dato real"); } }),
+      xAxis: axis(t, { type: "category", data: D.dims.months.map((_, i) => fmt.monthShort(i)), boundaryGap: false, axisLabel: { color: t.ink3, fontSize: 9.5, interval: 5 } }),
+      yAxis: axis(t, { type: "value", max: top, interval: 5, axisLabel: { color: t.ink3, fontSize: 9.5 }, splitLine: { show: false } }),
+      series: [{ type: "line", data: arr.map((x) => x[5]), symbol: "circle", symbolSize: 4, lineStyle: { width: 2, color: t.ink }, itemStyle: { color: t.ink },
+        markArea: { silent: true, data: bands.map((b, k) => [{ yAxis: b[0], itemStyle: { color: t.lvl[k], opacity: 0.22 } }, { yAxis: b[1] }]) },
+        markLine: { silent: true, symbol: "none", lineStyle: { color: t.accent, type: "dashed" }, label: { color: t.ink2, fontSize: 9.5, formatter: "mes t" }, data: [{ xAxis: st.t }] } }]
+    });
+  });
+
+  const simExp = document.getElementById("simExp"), simPct = document.getElementById("simPct"), simPrice = document.getElementById("simPrice");
+  function caseBase() { return st.sel !== null ? series.get(st.sel)[st.t] : null; }
+  function resetSim() { const x = caseBase(); simExp.value = 0; simPrice.value = 0; if (x) simPct.value = Math.round(x[4]); simProbs = null; updateSim(false); }
+  function updateSim(apply) {
+    const x = caseBase(); if (!x) return;
+    const pid = x[1], prod = prodById[pid];
+    const ue = Math.round(x[3] * (1 + simExp.value / 100)), pct = +simPct.value, price = prod.p * (1 + simPrice.value / 100);
+    document.getElementById("oExp").textContent = fmt.int(ue) + " u.";
+    document.getElementById("oPct").textContent = pct + "%";
+    document.getElementById("oPrice").textContent = "$" + price.toFixed(2);
+    const changed = +simExp.value !== 0 || +simPrice.value !== 0 || pct !== Math.round(x[4]);
+    const res = document.getElementById("simRes");
+    if (!changed) { simProbs = null; res.textContent = "mueve un control para comparar"; res.style.removeProperty("--c"); res.classList.remove("lvl"); }
+    else {
+      const mes = (x[2] % 12) + 1;
+      simProbs = mlp(x[0], prod.s, ue, pct, price, mes);
+      const k = simProbs.indexOf(Math.max(...simProbs)); res.classList.add("lvl"); res.style.setProperty("--c", `var(${LV[k]})`);
+      res.textContent = `${NIV[k]} (${fmt.pct(simProbs[k], 0)}) · ${ACC[x[14]][k]}`;
+    }
+    if (apply !== false) drawOne(gProb);
+  }
+  [simExp, simPct, simPrice].forEach((el) => el.addEventListener("input", () => updateSim(true)));
+  document.getElementById("simReset").addEventListener("click", () => { resetSim(); drawOne(gProb); });
+
+  function renderCase() {
+    const x = caseBase();
+    if (!x) return;
+    const pr = prBy.get(st.sel), prod = prodById[x[1]], k = pr[2];
+    document.getElementById("caseName").textContent = prod.n;
+    const pill = document.getElementById("caseClu"); pill.textContent = "Cluster " + k + " · " + CL[k]; pill.style.color = `var(${CV[k]})`;
+    document.getElementById("caseWhere").textContent = `${R[x[0]]} · ${S[prod.s].n} (${CAT_ES[C[S[prod.s].c]]}) · precio $${prod.p} · desde ${fmt.month(x[2])}`;
+    document.getElementById("caseWin").textContent = "trimestre " + winLabel(x[2]);
+    const lvl = x[8], c = conf(x), real = x[7];
+    document.getElementById("caseReco").innerHTML =
+      `Para ${winLabel(x[2])} el modelo pronostica nivel <b>${NIV[lvl]}</b> con ${fmt.pct(c, 0)} de confianza ` +
+      `(hoy está en ${NIV[x[6]]}, ${fmt.d1(x[5])} meses de inventario). Con demanda esperada <b>${DEM[x[14]]}</b> la acción es <b>${ACC[x[14]][lvl]}</b>. ` +
+      `Por su perfil pertenece al cluster ${k}, cuya estrategia es <b>${D.clu.acciones[k].toLowerCase()}</b>; tiene ${fmt.money(pr[11])} detenidos ` +
+      `y se vende ${fmt.d1(pr[6])}% de lo esperado.` +
+      (c < 0.6 ? ` La confianza es baja: conviene revisarlo con el área comercial antes de actuar.` : "") +
+      (real >= 0 ? ` <span style="color:var(--ink-3)">Nivel real observado: ${NIV[real]}${real === lvl ? " (acierto)" : ""}.</span>` : ` <span style="color:var(--ink-3)">Pronóstico a futuro: todavía no hay dato real.</span>`);
+    resetSim();
+  }
+
+  function renderKpis(rows) {
+    const m = D.metricas;
+    document.getElementById("kF1").textContent = m.mlp.f1.toFixed(3);
+    document.getElementById("kF1N").textContent = `AUC ${m.mlp.auc.toFixed(3)} · Árbol ${m.arbol.f1.toFixed(3)} · solo región ${m.base_region.f1.toFixed(3)}`;
+    const cK = D.clu.comparacion_k3.find((c) => c.ajuste === "K-means C") || {};
+    const jA = D.clu.comparacion_k3.find((c) => c.ajuste === "Jerárquico A") || {};
+    document.getElementById("kSil").textContent = cK.sil ? cK.sil.toFixed(3) : "–";
+    document.getElementById("kSilN").textContent = `Davies-Bouldin ${cK.db ? cK.db.toFixed(2) : "–"} · jerárquico ward ${jA.sil ? jA.sil.toFixed(3) : "–"}`;
+    const n = rows.length, cnt = [0, 0, 0, 0]; let cs = 0, money = 0;
+    rows.forEach((o) => { cnt[o.x[8]]++; cs += conf(o.x); money += o.pr[11]; });
+    document.getElementById("kCrit").innerHTML = fmt.int(cnt[3]) + ` <small>de ${fmt.int(n)}</small>`;
+    document.getElementById("kCritN").textContent = "producto-región · " + winLabel(st.t);
+    document.getElementById("kAC").textContent = n ? fmt.pct((cnt[2] + cnt[3]) / n, 0) : "–";
+    document.getElementById("kACN").textContent = `Bajo ${cnt[0]} · Medio ${cnt[1]} · Alto ${cnt[2]}`;
+    document.getElementById("kMoney").textContent = fmt.money(money);
+    document.getElementById("kMoneyN").textContent = "en la selección · referencia a precio de venta";
+    document.getElementById("kConf").textContent = n ? fmt.pct(cs / n, 0) : "–";
+    document.getElementById("kConfN").textContent = "acierto ±1 nivel en prueba: " + fmt.pct(m.mlp.pm1, 0);
+  }
+
+  function render() {
+    fr.sync(); fk.sync(); fc.sync(); fl.sync(); sel.value = st.t;
+    const rows = rowsAt();
+    if (st.sel === null || !rows.some((o) => key(o.r, o.pid) === st.sel)) {
+      const top = rows.slice().sort((a, b) => b.x[8] - a.x[8] || conf(b.x) - conf(a.x))[0];
+      if (top) st.sel = key(top.r, top.pid);
+    }
+    const extra = [];
+    if (st.s !== null) extra.push("Subcategoría: " + S[st.s].n);
+    if (st.dem !== null) extra.push("Demanda: " + DEM[st.dem]);
+    document.getElementById("extraFilters").textContent = extra.length ? "También filtrado por · " + extra.join(" · ") : "";
+    document.getElementById("matSub").textContent = `Pronóstico ${winLabel(st.t)} · clic en una celda para ver esos casos en la tabla.`;
+    renderKpis(rows); renderTable(rows); renderCase(); drawAll();
+  }
+  render();
+})();
+</script>
+</html>
