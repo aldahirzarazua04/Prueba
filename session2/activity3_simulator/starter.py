@@ -1,14 +1,12 @@
-"""Simulador de inventario de seguridad y punto de reorden (Sesión 2, Actividad 3).
+"""Activity 3 starter: What-if inventory simulator.
 
-Ejecutar con:
-    python -m streamlit run session2/activity3_simulator/starter.py
+Run from the kit root:   streamlit run session2/activity3_simulator/starter.py
 
-Datos: si existe `demand.csv` junto a este archivo (columnas `date`, `sku`,
-`demand`) se usa ese archivo; también se puede subir uno desde la barra
-lateral. Si no hay ninguno, se genera un conjunto de demostración con semilla
-fija para que la app funcione desde el primer arranque.
+Formulas (protection period T = lead time + review period):
+    z             = NormalDist().inv_cdf(service_level)
+    safety_stock  = z * sigma_daily * sqrt(T)
+    reorder_point = mean_daily * T + safety_stock
 """
-
 from math import sqrt
 from pathlib import Path
 from statistics import NormalDist
@@ -17,168 +15,113 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-DATA_PATH = Path(__file__).with_name("demand.csv")
-SIM_DAYS = 90
+DATA = Path(__file__).resolve().parents[2] / "data" / "sales_daily.csv"
 
-
-# ---------------------------------------------------------------------------
-# Carga de datos
-# ---------------------------------------------------------------------------
-@st.cache_data
-def demo_data(days: int = 180, seed: int = 42) -> pd.DataFrame:
-    """Demanda diaria sintética para tres SKU (solo para demostración)."""
-    rng = np.random.default_rng(seed)
-    params = {"SKU-A": (120, 25), "SKU-B": (60, 18), "SKU-C": (30, 12)}
-    dates = pd.date_range("2025-01-01", periods=days, freq="D")
-    frames = [
-        pd.DataFrame(
-            {
-                "date": dates,
-                "sku": sku,
-                "demand": np.clip(rng.normal(mu, sd, days), 0, None).round(),
-            }
-        )
-        for sku, (mu, sd) in params.items()
-    ]
-    return pd.concat(frames, ignore_index=True)
+st.set_page_config(page_title="Inventory what-if", layout="wide")
+st.title("Inventory what-if simulator")
 
 
 @st.cache_data
-def load_csv(source) -> pd.DataFrame:
-    df = pd.read_csv(source, parse_dates=["date"])
-    missing = {"date", "sku", "demand"} - set(df.columns)
-    if missing:
-        raise ValueError(f"Faltan columnas en el CSV: {sorted(missing)}")
-    return df
+def load_stats() -> pd.DataFrame:
+    df = pd.read_csv(DATA, parse_dates=["date"])
+    daily = df.groupby(["sku", "date"], as_index=False)["units"].sum()
+    return daily.groupby("sku")["units"].agg(mean_daily="mean", std_daily="std").reset_index()
 
 
-def get_data() -> tuple[pd.DataFrame, str]:
-    uploaded = st.sidebar.file_uploader("CSV de demanda (date, sku, demand)", type="csv")
-    if uploaded is not None:
-        return load_csv(uploaded), f"archivo subido: {uploaded.name}"
-    if DATA_PATH.exists():
-        return load_csv(DATA_PATH), f"archivo local: {DATA_PATH.name}"
-    return demo_data(), "datos de demostración (sintéticos)"
+stats = load_stats().set_index("sku")
 
-
-# ---------------------------------------------------------------------------
-# Cálculos
-# ---------------------------------------------------------------------------
-def reorder_metrics(mean: float, sigma: float, lead: int, review: int, service: float):
-    """Devuelve (z, inventario de seguridad, punto de reorden)."""
-    # TODO 1: z del nivel de servicio
-    z = NormalDist().inv_cdf(service)
-    # TODO 2: inventario de seguridad
-    safety_stock = z * sigma * sqrt(lead + review)
-    # TODO 3: punto de reorden
-    reorder_point = mean * (lead + review) + safety_stock
-    return z, safety_stock, reorder_point
-
-
-def simulate_stockouts(mean: float, sigma: float, reorder_point: float,
-                       lead: int, review: int, days: int = SIM_DAYS, seed: int = 0):
-    """TODO 6: simula una política de revisión periódica (order-up-to).
-
-    Cada `review` días se pide hasta el punto de reorden (nivel objetivo) menos
-    la posición de inventario; el pedido llega `lead` días después. Un día con
-    desabasto es aquel en que la demanda supera el inventario disponible.
-    """
-    rng = np.random.default_rng(seed)
-    demand = np.clip(rng.normal(mean, sigma, days), 0, None)
-
-    on_hand = reorder_point
-    pipeline: dict[int, float] = {}  # día de llegada -> cantidad
-    rows = []
-    for day in range(days):
-        on_hand += pipeline.pop(day, 0.0)
-        if day % review == 0:
-            position = on_hand + sum(pipeline.values())
-            qty = max(reorder_point - position, 0.0)
-            if qty > 0:
-                pipeline[day + lead] = pipeline.get(day + lead, 0.0) + qty
-        served = min(on_hand, demand[day])
-        stockout = demand[day] > on_hand
-        on_hand -= served
-        rows.append({"día": day + 1, "demanda": demand[day],
-                     "inventario": on_hand, "desabasto": stockout})
-    return pd.DataFrame(rows)
-
-
-# ---------------------------------------------------------------------------
-# Estado de la sesión
-# ---------------------------------------------------------------------------
 if "scenarios" not in st.session_state:
     st.session_state.scenarios = []
-
-
-def save_scenario(sku, lead, review, service, safety_stock, reorder_point):
-    """TODO 5: agrega el escenario actual a la lista guardada."""
-    st.session_state.scenarios.append(
-        {
-            "sku": sku,
-            "entrega (días)": lead,
-            "revisión (días)": review,
-            "servicio": service,
-            "inventario de seguridad": round(safety_stock, 1),
-            "punto de reorden": round(reorder_point, 1),
-        }
-    )
 
 
 def reset_scenarios():
     st.session_state.scenarios = []
 
 
-# ---------------------------------------------------------------------------
-# Interfaz
-# ---------------------------------------------------------------------------
-st.set_page_config(page_title="Simulador de inventario", layout="wide")
-st.title("Simulador de inventario de seguridad y punto de reorden")
+def compute_policy(mean_d: float, std_d: float, lead: int, review: int, service: float):
+    """TODO 1-3: z, safety stock and reorder point for protection period T = lead + review."""
+    z = NormalDist().inv_cdf(service)
+    safety_stock = z * std_d * sqrt(lead + review)
+    reorder_point = mean_d * (lead + review) + safety_stock
+    return z, safety_stock, reorder_point
 
-data, source = get_data()
-st.caption(f"Fuente de datos: {source}")
 
-st.sidebar.header("Parámetros")
-sku = st.sidebar.selectbox("SKU", sorted(data["sku"].unique()))
-lead = st.sidebar.slider("Tiempo de entrega (días)", 1, 30, 7)
-review = st.sidebar.slider("Periodo de revisión (días)", 1, 30, 7)
-service = st.sidebar.slider("Nivel de servicio", 0.80, 0.995, 0.95, step=0.005, format="%.3f")
-
-series = data.loc[data["sku"] == sku, "demand"]
-mean, sigma = float(series.mean()), float(series.std(ddof=1))
-z, safety_stock, reorder_point = reorder_metrics(mean, sigma, lead, review, service)
-
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Demanda media diaria", f"{mean:,.1f}")
-c2.metric("Desviación diaria", f"{sigma:,.1f}")
-c3.metric("Inventario de seguridad", f"{safety_stock:,.1f}", help=f"z = {z:.3f}")
-c4.metric("Punto de reorden", f"{reorder_point:,.1f}")
-
-with st.form("scenario_form"):
-    st.write(
-        f"Escenario actual: **{sku}**, entrega {lead} d, revisión {review} d, "
-        f"servicio {service:.1%}"
+# TODO 5: save_scenario() appends the current scenario to st.session_state.scenarios.
+# A form button's on_click runs BEFORE the script reruns, so the values are read
+# from st.session_state (the widget keys), which already hold the submitted values.
+def save_scenario():
+    s = st.session_state
+    _, ss, rop = compute_policy(
+        stats.loc[s.sku, "mean_daily"], stats.loc[s.sku, "std_daily"],
+        s.lead, s.review, s.service,
     )
-    st.form_submit_button(
-        "Guardar escenario",
-        on_click=save_scenario,
-        args=(sku, lead, review, service, safety_stock, reorder_point),
-    )
+    s.scenarios.append({
+        "sku": s.sku,
+        "lead (days)": s.lead,
+        "review (days)": s.review,
+        "service": s.service,
+        "safety stock": round(ss),
+        "reorder point": round(rop),
+    })
 
-# TODO 4: mostrar escenarios guardados
-st.subheader("Escenarios guardados")
+
+with st.form("params"):
+    sku = st.selectbox("SKU", stats.index, key="sku")
+    lead = st.number_input("Lead time (days)", 1, 60, 7, key="lead")
+    review = st.number_input("Review period (days)", 0, 30, 7, key="review")
+    service = st.slider("Service level", 0.80, 0.999, 0.95, 0.005, key="service")
+    st.form_submit_button("Simulate", on_click=save_scenario)
+
+mean_d = stats.loc[sku, "mean_daily"]
+std_d = stats.loc[sku, "std_daily"]
+
+z, safety_stock, reorder_point = compute_policy(mean_d, std_d, lead, review, service)
+
+c1, c2, c3 = st.columns(3)
+c1.metric("z-score", f"{z:.2f}")
+c2.metric("Safety stock (units)", f"{safety_stock:,.0f}")
+c3.metric("Reorder point (units)", f"{reorder_point:,.0f}")
+
+st.subheader("Saved scenarios")
+# TODO 4: show st.session_state.scenarios as a DataFrame (st.dataframe)
 if st.session_state.scenarios:
-    st.dataframe(pd.DataFrame(st.session_state.scenarios), width="stretch")
+    st.dataframe(pd.DataFrame(st.session_state.scenarios), width="stretch", hide_index=True)
 else:
-    st.info("Aún no hay escenarios guardados.")
-st.button("Reiniciar escenarios", on_click=reset_scenarios)
+    st.caption("No saved scenarios yet. Press Simulate to save one.")
+st.button("Reset", on_click=reset_scenarios)
 
-# TODO 6 (reto opcional): simulación de 90 días
-st.subheader(f"Simulación de {SIM_DAYS} días")
-seed = st.number_input("Semilla aleatoria", min_value=0, value=0, step=1)
-sim = simulate_stockouts(mean, sigma, reorder_point, lead, review, seed=int(seed))
-stockout_days = int(sim["desabasto"].sum())
-s1, s2 = st.columns(2)
-s1.metric("Días con desabasto", f"{stockout_days} de {SIM_DAYS}")
-s2.metric("Disponibilidad simulada", f"{1 - stockout_days / SIM_DAYS:.1%}")
-st.line_chart(sim.set_index("día")[["demanda", "inventario"]])
+
+# TODO 6 (stretch): simulate 90 days of random demand and count stockout days.
+def simulate_stockouts(mean_d, std_d, lead, review, reorder_point, days=90, seed=0):
+    """(s, S)-style simulation checked daily.
+
+    Each day: receive orders due today, then serve demand ~ N(mean_d, std_d).
+    When inventory position (on hand + on order) <= reorder_point, order up to
+    reorder_point + one cycle of demand (mean_d * max(review, 1)); it arrives
+    `lead` days later. A stockout day is a day whose demand exceeds on-hand stock.
+    """
+    rng = np.random.default_rng(seed)
+    cycle_qty = mean_d * max(review, 1)
+    on_hand = reorder_point + cycle_qty
+    pipeline = {}  # arrival day -> qty
+    rows = []
+    for day in range(days):
+        on_hand += pipeline.pop(day, 0.0)
+        demand = max(rng.normal(mean_d, std_d), 0.0)
+        stockout = demand > on_hand
+        on_hand = max(on_hand - demand, 0.0)
+        position = on_hand + sum(pipeline.values())
+        if position <= reorder_point:
+            pipeline[day + lead] = pipeline.get(day + lead, 0.0) + (reorder_point + cycle_qty - position)
+        rows.append({"day": day + 1, "demand": demand, "on hand": on_hand, "stockout": stockout})
+    return pd.DataFrame(rows)
+
+
+with st.expander("Stretch: 90-day stockout simulation"):
+    seed = st.number_input("Random seed", 0, 10_000, 0)
+    sim = simulate_stockouts(mean_d, std_d, lead, review, reorder_point, seed=int(seed))
+    stockouts = int(sim["stockout"].sum())
+    d1, d2 = st.columns(2)
+    d1.metric("Stockout days (of 90)", stockouts)
+    d2.metric("Simulated fill days", f"{1 - stockouts / 90:.1%}")
+    st.line_chart(sim.set_index("day")[["demand", "on hand"]])
