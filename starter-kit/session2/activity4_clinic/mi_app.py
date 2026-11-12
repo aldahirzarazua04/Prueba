@@ -6,21 +6,16 @@ Mi diagnóstico con los tiempos por etapa de la barra lateral de slow_app.py:
 
 1. "3 revenue (row by row)" era lo más lento (~2.5 s cada vez que movía un filtro).
    Causa: el apply con axis=1 calcula qty * unit_price renglón por renglón en
-   Python (500 mil veces). Lo cambié por una multiplicación de columnas.
+   Python, 500 mil veces. Solución: multiplicar las dos columnas completas.
 
 2. "1 load csv" y "2 parse dates" (~0.5 s y ~1.8 s) se repetían en cada clic.
    Causa: Streamlit vuelve a correr todo el script con cada interacción, entonces
-   volvía a leer el CSV de 30 MB y a convertir las fechas aunque los datos no
-   cambian. Lo arreglé con @st.cache_data, guardando el CSV como parquet y usando
-   columnas tipo category.
+   volvía a leer el CSV de 30 MB y a convertir las fechas aunque los datos nunca
+   cambian. Solución: meter la carga en una función con @st.cache_data.
 
 3. "7 top customers (loop)" (~1-2 s).
-   Causa: el for recorre los 500 clientes y en cada vuelta filtra toda la tabla.
-   Lo cambié por un groupby que lo hace en una sola pasada.
-
-4. "6 monthly totals (loop)": mismo problema que el 3 pero por mes. También groupby.
-
-5. "5 filter": el df.copy() duplicaba toda la tabla sin necesidad. Lo quité.
+   Causa: el for recorre los 500 clientes y en cada vuelta filtra toda la tabla,
+   o sea 500 pasadas sobre todos los pedidos. Solución: un solo groupby.
 """
 from pathlib import Path
 
@@ -36,31 +31,19 @@ st.title("Orders Explorer (optimizado)")
 reset_timings()
 
 
-# Mejora 1: cache. Todo lo que no depende de los filtros lo meto en esta función
-# para que solo se ejecute la primera vez y después Streamlit use el resultado guardado
+# Mejora 1 (cache): todo lo que no depende de los filtros lo puse en esta función.
+# Solo se ejecuta la primera vez; en los siguientes clics Streamlit usa el resultado guardado
 @st.cache_data
 def load_data():
-    parquet = KIT / "data" / "orders_large.parquet"
-
-    with stage("1 load (parquet + category)"):
-        # Mejora 2: parquet. La primera vez leo el CSV y lo guardo como parquet,
-        # que se lee mucho más rápido y ya guarda los tipos de cada columna
-        if parquet.exists():
-            df = pd.read_parquet(parquet)
-        else:
-            # Mejora 3: columnas de texto que se repiten mucho como category
-            df = pd.read_csv(KIT / "data" / "orders_large.csv",
-                             dtype={"customer_id": "category", "sku": "category", "region": "category",
-                                    "warehouse": "category", "status": "category"})
-            df["order_date"] = pd.to_datetime(df["order_date"], format="%Y-%m-%d")
-            df.to_parquet(parquet, index=False)
+    with stage("1 load csv"):
+        df = pd.read_csv(KIT / "data" / "orders_large.csv")
 
     with stage("2 parse dates"):
-        # las fechas ya vienen convertidas del parquet, solo saco el mes "YYYY-MM"
-        df["month"] = df["order_date"].dt.to_period("M").astype(str)
+        df["order_date"] = pd.to_datetime(df["order_date"])
+        df["month"] = df["order_date"].dt.strftime("%Y-%m")
 
     with stage("3 revenue (vectorizado)"):
-        # Mejora 4: vectorizar. Multiplico las dos columnas completas de una vez
+        # Mejora 2 (vectorizar): multiplico las columnas completas de una vez en vez del apply
         df["revenue"] = df["qty"] * df["unit_price"]
 
     with stage("4 join sku table"):
@@ -76,21 +59,22 @@ region = st.sidebar.selectbox("Region", ["All"] + sorted(df["region"].unique()))
 status = st.sidebar.selectbox("Status", ["All"] + sorted(df["status"].unique()))
 
 with stage("5 filter"):
-    view = df  # ya no hago df.copy(), el filtro de abajo crea una tabla nueva
+    view = df.copy()
     if region != "All":
         view = view[view["region"] == region]
     if status != "All":
         view = view[view["status"] == status]
 
-# Mejora 5: groupby en lugar de los ciclos for
-with stage("6 monthly totals (groupby)"):
-    monthly = view.groupby("month")["revenue"].sum().reset_index()
+with stage("6 monthly totals (loop)"):
+    rows = []
+    for m in sorted(view["month"].unique()):
+        rows.append({"month": m, "revenue": view[view["month"] == m]["revenue"].sum()})
+    monthly = pd.DataFrame(rows)
 
 with stage("7 top customers (groupby)"):
-    # observed=True para que solo salgan los clientes que sí están en el filtro
-    totals = view.groupby("customer_id", observed=True)["revenue"].sum()
+    # Mejora 3 (groupby): sumo el revenue de todos los clientes en una sola pasada
+    totals = view.groupby("customer_id")["revenue"].sum()
     top = totals.nlargest(10).rename_axis("customer_id").reset_index()
-    top["customer_id"] = top["customer_id"].astype(str)  # para que la gráfica quede igual
 
 with stage("8 charts"):
     st.plotly_chart(px.line(monthly, x="month", y="revenue", title="Monthly revenue"), width="stretch")
