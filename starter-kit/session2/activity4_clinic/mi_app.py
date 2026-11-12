@@ -33,8 +33,8 @@ st.title("Orders Explorer (optimizado)")
 reset_timings()
 
 
-# Mejora 1: cache. Aqui va todo lo que no depende de los filtros,
-# corre la primera vez y despues Streamlit usa lo que ya tenia guardado
+# Mejora 1: cache. Aquí va todo lo que no depende de los filtros,
+# corre la primera vez y después Streamlit usa lo que ya tenía guardado
 @st.cache_data
 def load_data():
     with stage("1 load csv"):
