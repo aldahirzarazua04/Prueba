@@ -1,23 +1,31 @@
-"""Actividad 4: mi versión optimizada de slow_app.py (Orders Explorer).
+"""Actividad 4: Clínica de Rendimiento (Orders Explorer Optimizado)
 
-Se corre desde la raíz del kit: streamlit run session2/activity4_clinic/mi_app.py
+Se ejecuta desde la raíz del kit: streamlit run session2/activity4_clinic/mi_app.py
 
-Diagnóstico. Corrí slow_app.py, moví los filtros varias veces y me fijé en los
-tiempos de la barra lateral. Cada clic tardaba como 6 segundos y casi todo se iba
-en estas tres etapas:
+Descripción
 
-1. "3 revenue (row by row)", ~2.5 s. El apply con axis=1 calcula qty * unit_price
-   fila por fila en Python, y son 500 mil filas. Lo cambié por una multiplicación
-   de las dos columnas, que pandas hace de golpe.
+El archivo corresponde a una copia de slow_app.py, en la que se corrigen los
+cuellos de botella que hacían lenta a la aplicación. Para el diagnóstico se
+ejecutó slow_app.py, se cambiaron los filtros de Region y Status varias veces y
+se revisaron los tiempos por etapa que aparecen en la barra lateral. Cada
+interacción tardaba alrededor de 6 segundos, y la mayor parte de ese tiempo se
+concentraba en las siguientes tres etapas:
 
-2. "1 load csv" + "2 parse dates", ~0.5 s y ~1.8 s. Streamlit corre todo el script
-   otra vez cada que cambio un filtro, así que volvía a leer el CSV de 30 MB y a
-   convertir las fechas aunque los datos son siempre los mismos. Puse la carga en
-   una función con @st.cache_data para que se haga una sola vez.
+1. Revenue Fila por Fila ("3 revenue (row by row)", ~2.5 s)
+   El cálculo de qty * unit_price se realizaba con apply y axis=1, por lo que
+   Python recorría los 500,000 registros uno por uno. Por esto, se reemplaza por
+   una multiplicación vectorizada de las dos columnas.
 
-3. "7 top customers (loop)", entre 1 y 2 s. El for pasa por los 500 clientes y en
-   cada vuelta filtra la tabla completa (500 filtros sobre todos los pedidos).
-   Con un groupby sale en una sola pasada.
+2. Carga del CSV y Conversión de Fechas ("1 load csv" ~0.5 s y "2 parse dates" ~1.8 s)
+   Streamlit vuelve a ejecutar todo el script con cada interacción, por lo que el
+   archivo de 30 MB se leía de nuevo y las fechas se volvían a convertir en cada
+   clic, aunque los datos no cambian. Por esto, la carga se agrupa en una función
+   con @st.cache_data, para que se realice una sola vez.
+
+3. Top de Clientes con Ciclo ("7 top customers (loop)", entre 1 y 2 s)
+   El ciclo for recorría los 500 clientes y, en cada vuelta, filtraba la tabla
+   completa. Por esto, se reemplaza por un groupby, que obtiene el total de cada
+   cliente en una sola pasada.
 """
 from pathlib import Path
 
@@ -33,8 +41,8 @@ st.title("Orders Explorer (optimizado)")
 reset_timings()
 
 
-# Cambio 1: cache. Aquí va todo lo que no depende de los filtros. La función corre
-# la primera vez y en los siguientes clics Streamlit regresa lo que ya tenía guardado
+# Mejora 1. Carga y Preparación de Datos en Caché.
+# Solo se ejecuta la primera vez; en las siguientes interacciones se reutiliza el resultado guardado
 @st.cache_data
 def load_data():
     with stage("1 load csv"):
@@ -45,7 +53,7 @@ def load_data():
         df["month"] = df["order_date"].dt.strftime("%Y-%m")
 
     with stage("3 revenue (vectorizado)"):
-        # Cambio 2: antes era un apply fila por fila, ahora multiplico las columnas directo
+        # Mejora 2. Revenue Vectorizado (multiplicación de columnas en lugar de apply)
         df["revenue"] = df["qty"] * df["unit_price"]
 
     with stage("4 join sku table"):
@@ -74,7 +82,7 @@ with stage("6 monthly totals (loop)"):
     monthly = pd.DataFrame(rows)
 
 with stage("7 top customers (groupby)"):
-    # Cambio 3: groupby en vez del for, suma el revenue de cada cliente de una vez
+    # Mejora 3. Total por Cliente con groupby (en lugar del ciclo for)
     totals = view.groupby("customer_id")["revenue"].sum()
     top = totals.nlargest(10).rename_axis("customer_id").reset_index()
 
