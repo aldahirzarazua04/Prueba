@@ -2,20 +2,22 @@
 
 Se corre desde la raíz del kit: streamlit run session2/activity4_clinic/mi_app.py
 
-Mi diagnóstico con los tiempos por etapa de la barra lateral de slow_app.py:
+Diagnóstico. Corrí slow_app.py, moví los filtros varias veces y me fijé en los
+tiempos de la barra lateral. Cada clic tardaba como 6 segundos y casi todo se iba
+en estas tres etapas:
 
-1. "3 revenue (row by row)" era lo más lento (~2.5 s cada vez que movía un filtro).
-   Causa: el apply con axis=1 calcula qty * unit_price renglón por renglón en
-   Python, 500 mil veces. Solución: multiplicar las dos columnas completas.
+1. "3 revenue (row by row)", ~2.5 s. El apply con axis=1 calcula qty * unit_price
+   fila por fila en Python, y son 500 mil filas. Lo cambié por una multiplicación
+   de las dos columnas, que pandas hace de golpe.
 
-2. "1 load csv" y "2 parse dates" (~0.5 s y ~1.8 s) se repetían en cada clic.
-   Causa: Streamlit vuelve a correr todo el script con cada interacción, entonces
-   volvía a leer el CSV de 30 MB y a convertir las fechas aunque los datos nunca
-   cambian. Solución: meter la carga en una función con @st.cache_data.
+2. "1 load csv" + "2 parse dates", ~0.5 s y ~1.8 s. Streamlit corre todo el script
+   otra vez cada que cambio un filtro, así que volvía a leer el CSV de 30 MB y a
+   convertir las fechas aunque los datos son siempre los mismos. Puse la carga en
+   una función con @st.cache_data para que se haga una sola vez.
 
-3. "7 top customers (loop)" (~1-2 s).
-   Causa: el for recorre los 500 clientes y en cada vuelta filtra toda la tabla,
-   o sea 500 pasadas sobre todos los pedidos. Solución: un solo groupby.
+3. "7 top customers (loop)", entre 1 y 2 s. El for pasa por los 500 clientes y en
+   cada vuelta filtra la tabla completa (500 filtros sobre todos los pedidos).
+   Con un groupby sale en una sola pasada.
 """
 from pathlib import Path
 
@@ -31,8 +33,8 @@ st.title("Orders Explorer (optimizado)")
 reset_timings()
 
 
-# Mejora 1 (cache): todo lo que no depende de los filtros lo puse en esta función.
-# Solo se ejecuta la primera vez; en los siguientes clics Streamlit usa el resultado guardado
+# Cambio 1: cache. Aquí va todo lo que no depende de los filtros. La función corre
+# la primera vez y en los siguientes clics Streamlit regresa lo que ya tenía guardado
 @st.cache_data
 def load_data():
     with stage("1 load csv"):
@@ -43,7 +45,7 @@ def load_data():
         df["month"] = df["order_date"].dt.strftime("%Y-%m")
 
     with stage("3 revenue (vectorizado)"):
-        # Mejora 2 (vectorizar): multiplico las columnas completas de una vez en vez del apply
+        # Cambio 2: antes era un apply fila por fila, ahora multiplico las columnas directo
         df["revenue"] = df["qty"] * df["unit_price"]
 
     with stage("4 join sku table"):
@@ -72,7 +74,7 @@ with stage("6 monthly totals (loop)"):
     monthly = pd.DataFrame(rows)
 
 with stage("7 top customers (groupby)"):
-    # Mejora 3 (groupby): sumo el revenue de todos los clientes en una sola pasada
+    # Cambio 3: groupby en vez del for, suma el revenue de cada cliente de una vez
     totals = view.groupby("customer_id")["revenue"].sum()
     top = totals.nlargest(10).rename_axis("customer_id").reset_index()
 
