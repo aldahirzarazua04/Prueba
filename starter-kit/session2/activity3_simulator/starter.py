@@ -39,25 +39,30 @@ def reset_scenarios():
 
 
 def compute(mean_d, std_d, lead, review, service):
-    z = NormalDist().inv_cdf(service)                        # TODO 1
-    safety_stock = z * std_d * sqrt(lead + review)           # TODO 2
-    reorder_point = mean_d * (lead + review) + safety_stock  # TODO 3
+    """Return (z, safety_stock, reorder_point) for one SKU and policy."""
+    protection = lead + review  # protection period T = lead time + review period
+    # TODO 1: z-score of the target service level (e.g. 0.95 -> 1.64)
+    z = NormalDist().inv_cdf(service)
+    # TODO 2: safety stock covers demand variability during T: z * sigma * sqrt(T)
+    safety_stock = z * std_d * sqrt(protection)
+    # TODO 3: reorder point = expected demand during T + safety stock
+    reorder_point = mean_d * protection + safety_stock
     return z, safety_stock, reorder_point
 
 
-# TODO 5: save the current form values as a scenario (runs before the rerun,
-# so it reads the widget values from session_state through their keys).
+# TODO 5: callback of the form button. It runs before the rerun, so it reads
+# the widget values from st.session_state through their keys and APPENDS
+# (never overwrites) the scenario to the saved list.
 def save_scenario():
-    s = st.session_state
-    m = stats.loc[s.sku, "mean_daily"]
-    sd = stats.loc[s.sku, "std_daily"]
-    _, ss, rop = compute(m, sd, s.lead, s.review, s.service)
-    s.scenarios.append({
-        "sku": s.sku,
-        "lead": s.lead,
-        "review": s.review,
-        "service": s.service,
-        "safety_stock": round(ss, 1),
+    state = st.session_state
+    _, safety, rop = compute(stats.loc[state.sku, "mean_daily"], stats.loc[state.sku, "std_daily"],
+                             state.lead, state.review, state.service)
+    state.scenarios.append({
+        "sku": state.sku,
+        "lead": state.lead,
+        "review": state.review,
+        "service": state.service,
+        "safety_stock": round(safety, 1),
         "reorder_point": round(rop, 1),
     })
 
@@ -80,12 +85,12 @@ c2.metric("Safety stock (units)", f"{safety_stock:,.0f}")
 c3.metric("Reorder point (units)", f"{reorder_point:,.0f}")
 
 st.subheader("Saved scenarios")
-# TODO 4
+# TODO 4: show every saved scenario as a table
 if st.session_state.scenarios:
     st.dataframe(pd.DataFrame(st.session_state.scenarios))
 else:
     st.caption("No scenarios yet. Press Simulate to save one.")
-st.button("Reset", on_click=reset_scenarios)
+st.button("Reset", on_click=reset_scenarios)  # callback clears the saved scenarios
 
 
 # TODO 6 (stretch): 90 days of random demand, count stockout days.
@@ -93,9 +98,9 @@ def simulate(mean_d, std_d, lead, review, reorder_point, days=90, seed=0):
     """Periodic review: every `review` days (daily if 0), when the inventory
     position <= reorder_point, order up to reorder_point. Orders arrive
     `lead` days later. A stockout day is one where demand exceeds on-hand."""
-    rng = np.random.default_rng(seed)
-    on_hand = reorder_point
-    pipeline = {}                      # arrival day -> units
+    rng = np.random.default_rng(seed)  # fixed seed -> reproducible results
+    on_hand = reorder_point            # start the simulation fully stocked
+    pipeline = {}                      # arrival day -> units on order
     step = max(int(review), 1)
     rows = []
     for d in range(days):
@@ -105,7 +110,7 @@ def simulate(mean_d, std_d, lead, review, reorder_point, days=90, seed=0):
             if position <= reorder_point:
                 qty = reorder_point - position
                 pipeline[d + int(lead)] = pipeline.get(d + int(lead), 0) + qty
-        demand = max(rng.normal(mean_d, std_d), 0)
+        demand = max(rng.normal(mean_d, std_d), 0)  # random daily demand, never negative
         stockout = demand > on_hand
         on_hand = max(on_hand - demand, 0)
         rows.append({"day": d + 1, "demand": demand, "on_hand": on_hand, "stockout": stockout})
@@ -116,5 +121,5 @@ st.subheader("90-day simulation (stretch)")
 seed = st.number_input("Random seed", 0, 10_000, 42)
 sim = simulate(mean_d, std_d, lead, review, reorder_point, seed=int(seed))
 stockouts = int(sim["stockout"].sum())
-st.metric("Stockout days (of 90)", stockouts, help=f"Fill rate of days: {1 - stockouts / 90:.1%}")
+st.metric("Stockout days (of 90)", stockouts)
 st.line_chart(sim.set_index("day")[["on_hand", "demand"]])
