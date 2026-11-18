@@ -1,134 +1,114 @@
 # Tablero DanuStore (Streamlit) · Secciones 1.2 a 1.4
 
-Cifras tomadas del tablero ejecutado con `data_DanuStore_Equipo6_Mensual.csv`, sin filtros (todas las regiones, categorías y productos) y con el periodo completo (enero 2024 a diciembre 2025).
+*Las cifras corresponden a la vista del tablero sin filtros (todas las regiones, categorías y productos) y con el periodo completo, de enero de 2024 a diciembre de 2025.*
 
 ## 1.2 Explicación del layout del Tablero
 
-El tablero **"Movimiento de Inventario - DanuStore"** se organiza de arriba hacia abajo en cuatro zonas, para que el usuario pase de lo general a lo particular.
+El tablero "Movimiento de Inventario - DanuStore" está organizado de arriba hacia abajo para que el usuario pase de una vista general a una consulta particular. En la parte superior se encuentra un encabezado en azul marino con el logo de Nexxus Consulting, el nombre del tablero y el logo de Danu Analítica, que identifica la herramienta y a sus autores. Debajo del encabezado se ubica la barra de filtros, que permanece visible y afecta a todo el tablero. En ella se puede seleccionar la región, el producto, la categoría, la subcategoría y el rango de fechas, y se incluye un botón para limpiar todos los filtros. Los filtros están encadenados: al elegir una categoría solo aparecen sus subcategorías y productos. El último mes del rango de fechas funciona como mes base, ya que en él se toma el inventario al cierre y a partir de él se hace el pronóstico.
 
-**1. Encabezado.** Una franja azul marino con el logo de Nexxus Consulting, el título del tablero y el logo de Danu Analítica. Identifica al tablero y a sus autores.
+El contenido se divide en dos pestañas que responden preguntas de negocio distintas. La primera, "Plan de acción", es predictiva: responde qué hacer con cada producto-región en el siguiente trimestre a partir del pronóstico de la red neuronal. La segunda, "Diagnóstico", es descriptiva: muestra cómo está hoy el inventario y dónde se concentra el problema. Las dos pestañas se dividen en secciones numeradas, cada una con un ícono, un título y una breve descripción.
 
-**2. Barra de filtros.** Está siempre visible y afecta a las dos pestañas:
+La pestaña "Plan de acción" tiene tres secciones. La primera, "Acciones recomendadas", presenta cuatro tarjetas, una por cada acción posible: reducir compras, transferir, reabastecer y mantener. Cada tarjeta indica:
 
-- Región, Producto, Categoría y Subcategoría. Los filtros están encadenados: al elegir una categoría, solo aparecen sus subcategorías y productos.
-- Rango de fechas, de enero 2024 a diciembre 2025.
-- Botón **Limpiar**, que regresa todo a su valor inicial.
+- los niveles de sobrestock que activan la acción;
+- cuántos producto-región la requieren;
+- el valor de su inventario;
+- qué se debe hacer;
+- las regiones donde más se presenta.
 
-El último mes del rango funciona como **mes base**: en él se toma el inventario al cierre y desde él se hace el pronóstico.
+Debajo de las tarjetas aparece una lista de prioridades que se puede filtrar por acción y que, por defecto, muestra los casos de reducir compras y transferir ordenados por valor del inventario. La segunda sección, "Distribución regional", muestra a la izquierda el inventario por liberar en cada región. A la derecha presenta una tabla con las transferencias recomendadas, que indica para cada producto la región de origen, la región de destino, el valor del inventario y cómo cambiaría su cobertura al moverlo. La tercera sección, "Consulta de pronósticos", permite elegir un producto, una región y un mes para ver el nivel de sobrestock pronosticado, la acción sugerida, las razones de esa recomendación y la probabilidad que el modelo asigna a cada nivel. También permite consultar una región completa para ver cuántos productos quedan en cada nivel y la acción de cada uno.
 
-**3. Dos pestañas**, una para cada pregunta de negocio:
+La pestaña "Diagnóstico" inicia con una fila de cinco indicadores clave: ventas, unidades vendidas, cumplimiento de venta, valor del inventario al cierre y porcentaje del inventario en niveles Alto y Crítico. Cada indicador se compara contra el año anterior, en verde cuando es una mejora y en rojo cuando es un deterioro. Después vienen cinco secciones. La primera es una tabla de los producto-región con mayor sobrestock, ordenada por meses de cobertura. La segunda presenta cuatro tarjetas con la composición del inventario por nivel de sobrestock. La tercera contiene dos gráficas de evolución mensual, una de ventas y otra del inventario en niveles Alto y Crítico. La cuarta compara el desempeño de las siete regiones. La quinta muestra las ventas y el sobrestock por categoría y subcategoría.
 
-| Pestaña | Pregunta que responde | Tipo de análisis | Secciones |
-|---|---|---|---|
-| **Plan de acción** | ¿Qué hacer con cada producto-región en el próximo trimestre? | Predictivo (Red Neuronal de la Etapa 5.1) | 01 Acciones recomendadas · 02 Distribución regional · 03 Consulta de pronósticos |
-| **Diagnóstico** | ¿Cómo está hoy el inventario y dónde se concentra el problema? | Descriptivo (datos observados) | Indicadores clave · 01 Producto-región con mayor sobrestock · 02 Inventario por nivel · 03 Evolución mensual · 04 Desempeño por región · 05 Desempeño por producto |
-
-**Pestaña Plan de acción**
-
-- **01 Acciones recomendadas.** Cuatro tarjetas, una por acción: Reducir compras, Transferir, Reabastecer y Mantener. Cada tarjeta muestra:
-  - el color de la acción y los niveles de sobrestock que la activan;
-  - el número de producto-región y el valor de su inventario;
-  - qué hacer y las regiones principales.
-
-  Debajo hay una **lista de prioridades** con un selector por acción y la opción "Ver todas".
-- **02 Distribución regional.**
-  - A la izquierda, barras con el inventario por liberar en cada región.
-  - A la derecha, la tabla de transferencias recomendadas: producto, región de origen, región de destino, valor e indicador de cobertura de origen → destino.
-- **03 Consulta de pronósticos.**
-  - **Consulta por producto:** se elige producto, región y mes base. Se muestra el nivel pronosticado, la acción y el porqué, junto con una gráfica de la probabilidad de cada nivel.
-  - **Consulta por región:** muestra cuántos productos hay en cada nivel y la lista de productos con su acción.
-
-**Pestaña Diagnóstico**
-
-- **Fila de 5 indicadores (KPI):** ventas, unidades vendidas, cumplimiento de venta, valor del inventario al cierre y porcentaje del inventario en niveles Alto y Crítico. Cada uno compara contra el año anterior. El verde indica una mejora y el rojo un deterioro.
-- **01 Producto-región con mayor sobrestock:** tabla ordenada por cobertura. Muestra la variación contra el mes anterior, el valor del inventario y el cumplimiento de venta.
-- **02 Inventario por nivel de sobrestock:** cuatro tarjetas (Bajo, Medio, Alto y Crítico). Cada una trae su rango en meses, el número de producto-región, el valor, el porcentaje del total, la cobertura mediana y el cumplimiento.
-- **03 Evolución mensual:** dos gráficas de línea interactivas. Una muestra las ventas por mes y la otra el porcentaje del inventario en niveles Alto y Crítico.
-- **04 Desempeño por región:** barras del inventario en Alto y Crítico por región, más una tabla resumen. La tabla incluye ventas, cumplimiento, inventario, cobertura y nivel predominante.
-- **05 Desempeño por producto:** barras de ventas por subcategoría y una tabla de detalle por categoría y subcategoría. La tabla indica cuántos producto-región están en Alto o Crítico.
-
-**4. Pie de página.** Explica:
-
-- los cortes de los niveles (Bajo ≤ 5.4, Medio 5.4–8.8, Alto 8.8–12.6 y Crítico > 12.6 meses);
-- las reglas de cada acción;
-- cómo se calculan las cifras;
-- la fuente de datos.
-
-**Criterios de diseño**
-
-- **Colores de nivel consistentes:** verde, amarillo, naranja y rojo para Bajo, Medio, Alto y Crítico, en tarjetas, etiquetas y gráficas.
-- **Colores de acción propios:** cada acción tiene su color, distinto al de los niveles.
-- **Secciones numeradas:** cada sección tiene número e ícono, en tarjetas blancas sobre fondo gris claro.
-- **Ancho de pantalla:** se aprovecha completo con dos columnas por sección. A la izquierda queda la vista general y a la derecha el detalle.
+Al final del tablero, un pie de página explica los cortes de cada nivel de sobrestock (Bajo hasta 5.4 meses, Medio de 5.4 a 8.8, Alto de 8.8 a 12.6 y Crítico más de 12.6), las reglas que definen cada acción, la forma en que se calculan las cifras y la fuente de los datos. En cuanto al diseño, se usan siempre los mismos colores para los niveles de sobrestock (verde, amarillo, naranja y rojo) y colores propios para cada acción. Las secciones se presentan en tarjetas blancas sobre un fondo gris claro y se distribuyen en dos columnas: a la izquierda la vista general y a la derecha el detalle.
 
 ## 1.3 Explicación general de la realización en Streamlit
 
-El tablero se desarrolló en **Python con Streamlit** y se ejecuta desde un notebook de Google Colab en cinco pasos:
+El tablero se desarrolló en Python con la librería Streamlit y se ejecuta desde un notebook de Google Colab en cinco pasos:
 
-1. **Instalar librerías.** Se instalan `streamlit` y `plotly`.
-2. **Traer los datos desde Google Drive.** Se copian el CSV mensual y el logo de Danu. Si el CSV no se encuentra, la celda pide subirlo manualmente.
-3. **Escribir la aplicación.** El comando `%%writefile` guarda todo el código en `app.py`.
-4. **Verificar los archivos.** Se revisan el tamaño de `app.py` y las dimensiones de la base (21,840 × 20).
-5. **Lanzar la app.** Se ejecuta `streamlit run app.py` y se publica con un túnel (`localtunnel`, con `cloudflared` como alternativa) para abrirla desde el navegador.
+1. Se instalan las librerías `streamlit` y `plotly`.
+2. Se monta Google Drive y se copian la base mensual `data_DanuStore_Equipo6_Mensual.csv` y el logo de Danu. Si la base no se encuentra, el notebook pide subirla manualmente.
+3. Con el comando `%%writefile` se escribe todo el código de la aplicación en el archivo `app.py`.
+4. Se verifica que el archivo y la base estén completos (21,840 registros y 20 columnas).
+5. Se lanza la aplicación con `streamlit run app.py` y se publica mediante un túnel (`localtunnel`, o `cloudflared` como alternativa), que genera una dirección para abrir el tablero desde el navegador.
 
-**Estructura del código (`app.py`)**
+El código de `app.py` se organiza en bloques. El primero carga y prepara los datos: calcula el número de mes y un índice de tiempo, traduce al español los nombres de regiones, categorías y subcategorías, convierte los días de cobertura en meses de inventario y calcula el valor del inventario como el stock restante multiplicado por el precio. Esta función usa `@st.cache_data`, por lo que la base se lee una sola vez y el tablero responde rápido al cambiar los filtros.
 
-- **Carga y preparación de datos.** La función `cargar_datos` lee la base y prepara las variables del tablero:
-  - el número de mes;
-  - un índice de tiempo;
-  - nombres en español de regiones, categorías y subcategorías;
-  - los meses de inventario (días de cobertura ÷ 30.4);
-  - el valor del inventario (stock restante × precio).
+El segundo bloque reproduce el modelo seleccionado en la Etapa 5.1: una red neuronal (MLP) con una capa oculta de 64 neuronas, `alpha` de 0.001, tasa de aprendizaje de 0.001 y *early stopping*, precedida de una estandarización con `StandardScaler`. Sus variables de entrada son las unidades esperadas, el porcentaje de inventario planeado, el precio, el mes, la región y la subcategoría. El modelo se entrena con una partición 70/30 estratificada y con semilla 42, y pronostica el nivel de sobrestock del trimestre siguiente en cuatro niveles definidos por cuartiles. Para cada producto-región y cada mes, la red calcula el nivel más probable y la probabilidad de cada uno de los cuatro niveles. El modelo se guarda con `@st.cache_resource`, de modo que se entrena una sola vez por sesión y no cada vez que se mueve un filtro.
 
-  Usa `@st.cache_data`, así que el archivo se lee una sola vez.
-- **Modelo de pronóstico.** La función `entrenar_y_pronosticar` reproduce la **Red Neuronal (MLP) seleccionada en la Etapa 5.1**:
-  - Variables de entrada: `units_expected`, `percentage`, `static_price`, mes, región y subcategoría (one-hot).
-  - Arquitectura: `StandardScaler` + MLP con una capa de 64 neuronas, `alpha=0.001`, `learning_rate_init=0.001` y *early stopping*.
-  - Entrenamiento: partición 70/30 estratificada con `random_state=42`.
-  - Objetivo: el nivel de sobrestock del trimestre siguiente, en 4 niveles por cuartiles.
-  - Resultado: el modelo calcula para cada producto-región y mes el nivel pronosticado y la probabilidad de cada nivel.
-  - Se guarda con `@st.cache_resource`, así que se entrena una sola vez por sesión y no cada vez que se mueve un filtro.
-- **Reglas de acción.** El nivel pronosticado se cruza con la demanda esperada (terciles de `units_expected`):
-  - **Reducir compras:** nivel Alto, o Crítico con demanda baja.
-  - **Transferir:** Crítico con demanda media o alta.
-  - **Reabastecer:** Bajo con demanda alta.
-  - **Mantener:** el resto de los casos.
+El tercer bloque convierte el pronóstico en una recomendación. Para ello cruza el nivel pronosticado con la demanda esperada, dividida en terciles (baja, media y alta):
 
-  Para cada transferencia, la función `destinos` busca el mismo producto en otra región con nivel Bajo pronosticado. Da prioridad a la región que no necesita reabastecer y que tiene menor cobertura. Si ninguna región cumple, recomienda liquidar.
-- **Filtros e interacción.** Los filtros usan componentes nativos de Streamlit:
-  - `selectbox` para región, producto, categoría y subcategoría;
-  - `date_input` para el rango de fechas;
-  - `segmented_control` y `toggle` para la lista de prioridades;
-  - `tabs` para las pestañas.
+- **Reducir compras:** nivel Alto, o nivel Crítico con demanda baja.
+- **Transferir:** nivel Crítico con demanda media o alta.
+- **Reabastecer:** nivel Bajo con demanda alta.
+- **Mantener:** el resto de los casos.
 
-  Viven en `st.session_state`, lo que permite encadenarlos y limpiarlos con un botón. Cada cambio vuelve a calcular las vistas al instante.
-- **Visualización.** Las tarjetas, tablas, etiquetas de nivel y barras se construyen con HTML y CSS propios (`st.html`), para tener un diseño corporativo con la paleta de Nexxus. Las gráficas de evolución mensual usan **Plotly**, que permite ver el valor de cada mes al pasar el cursor.
-- **Reglas de cálculo.**
-  - Ventas, unidades y cumplimiento se **acumulan** en el rango de fechas.
-  - El inventario se toma **solo del último mes** del rango, para no sumar el mismo inventario varias veces.
-  - Los niveles del Diagnóstico son los **observados**; los del Plan de acción son los **pronosticados** para el trimestre siguiente.
+Cuando la acción es transferir, el tablero busca el mismo producto en otra región con nivel Bajo pronosticado y elige la que tiene menor cobertura y no necesita reabastecerse. Si ninguna región cumple esa condición, recomienda liquidar el inventario.
+
+La interacción se construyó con componentes nativos de Streamlit:
+
+- listas desplegables para región, producto, categoría y subcategoría;
+- un selector de fechas;
+- un control segmentado y un interruptor para la lista de prioridades;
+- pestañas para separar las dos vistas.
+
+Los valores de los filtros se guardan en el estado de la sesión, lo que permite encadenarlos y limpiarlos con un solo botón. Las tarjetas, tablas, etiquetas de nivel y gráficas de barras se diseñaron con HTML y CSS propios, para darle al tablero una imagen corporativa con la paleta de Nexxus. Las gráficas de evolución mensual se hicieron con Plotly, que permite ver el valor de cada mes al pasar el cursor.
+
+Por último, se definieron reglas de cálculo para que las cifras sean correctas con cualquier filtro:
+
+- Las ventas, unidades y cumplimiento se acumulan en el rango de fechas elegido.
+- El inventario se toma solo del último mes del rango, para no sumar el mismo inventario varias veces.
+- En el Diagnóstico los niveles de sobrestock son los observados.
+- En el Plan de acción los niveles son los pronosticados para el trimestre siguiente.
 
 ## 1.4 Insights más importantes del Tablero
 
-1. **Más de la mitad de los producto-región necesita una acción correctiva.** Con el pronóstico del trimestre siguiente al cierre de diciembre 2025:
-   - **395** producto-región deben **reducir compras** ($31.0 M de inventario).
-   - **117** deben **transferir** inventario ($14.7 M).
+**Más de la mitad del portafolio necesita una acción correctiva.** Con el pronóstico del trimestre siguiente a diciembre de 2025, el tablero recomienda:
 
-   Juntos son 512 de 910 (56%) y **$45.7 M** de inventario por liberar. Solo **140** necesitan reabastecerse ($17.0 M), y se concentran en Ciudad de México y Monterrey.
-2. **El inventario por liberar está solo en cuatro regiones.** Bajío ($13.2 M), Noroeste ($11.5 M), Sureste ($11.1 M) y Sur ($10.0 M) concentran todo el inventario con acción de reducir o transferir. Ciudad de México, Monterrey y Guadalajara no tienen inventario por liberar.
-3. **Ciudad de México es el destino natural de las transferencias.** De las 117 transferencias recomendadas, 113 van a Ciudad de México y 4 a Monterrey. En el destino, el mismo producto se vende en 2 a 5 meses; en el origen tarda de 8 a 22 meses. Por ejemplo, las Botas P107 del Sureste pasarían de 17.4 a 3.5 meses de cobertura.
-4. **El calzado concentra el mayor valor en riesgo.**
-   - **Botas** y **tenis** encabezan la lista de prioridades por valor de inventario (hasta $526 K por producto-región).
-   - Son también las subcategorías que más venden: $53.3 M y $47.1 M.
-   - Tienen el menor cumplimiento (14.6%) y la mayor cobertura: 8.9 meses los tenis, 9.7 meses las botas y 10.0 meses las bolsas.
-   - **58 de 112** producto-región de tenis están en Alto o Crítico.
-5. **La brecha entre regiones es muy grande.** En Ciudad de México el inventario dura **3.0 meses**, con un cumplimiento de **33.5%** y $112.6 M en ventas. En el Sureste dura **13.4 meses**, con un cumplimiento de **6.7%** y solo $14.8 M en ventas. El Sureste tiene el mayor inventario en Alto y Crítico ($10.9 M), seguido de Noroeste ($9.7 M) y Sur ($9.2 M).
-6. **El problema empeora año con año.** De 2024 a 2025:
-   - las ventas crecieron solo **2.3%** y las unidades **0.3%**;
-   - el valor del inventario al cierre creció **7.6%**;
-   - la parte del inventario en niveles Alto y Crítico subió **3.5 puntos**, hasta el **41.0%**;
-   - el cumplimiento de venta es de apenas **17.0%** y cayó 5.7% contra el año anterior.
+- reducir compras en 395 producto-región ($31.0 millones de inventario);
+- transferir inventario en 117 ($14.7 millones);
+- reabastecer solo en 140 ($17.0 millones), casi todos en Ciudad de México y Monterrey.
 
-   DanuStore compra más de lo que vende.
-7. **La temporada alta de noviembre-diciembre es la única que reduce el sobrestock.** Las ventas mensuales suben de ≈ $12 M a ≈ $16 M en noviembre y diciembre. En esos meses la parte del inventario en Alto y Crítico baja de ≈ 50% a ≈ 33%–41%, y vuelve a subir en enero. Conviene aprovechar esa temporada para liquidar inventario y no pedir más para el inicio del año.
-8. **Un mismo producto puede estar en niveles opuestos según la región.** La consulta por producto lo muestra. Las Botas P113 en el Sureste tienen **99%** de probabilidad de estar en nivel Crítico el siguiente trimestre, y el modelo recomienda transferirlas a Ciudad de México. En el Noroeste, los 130 productos quedan en Alto (99) o Crítico (31). Esto confirma que la decisión debe tomarse por **producto y región**, no solo por producto.
+Los dos primeros grupos suman 512 de las 910 combinaciones (56%) y $45.7 millones de inventario por liberar.
+
+**El inventario por liberar está solo en cuatro regiones.**
+
+- **Dónde está:** todo el inventario con acción de reducir compras o transferir se encuentra en Bajío ($13.2 millones), Noroeste ($11.5 millones), Sureste ($11.1 millones) y Sur ($10.0 millones). Ciudad de México, Monterrey y Guadalajara no tienen inventario por liberar.
+- **A dónde se mueve:** de las 117 transferencias recomendadas, 113 van a Ciudad de México y 4 a Monterrey. En el destino, el mismo producto se vende en 2 a 5 meses, mientras que en el origen tardaría de 8 a 22 meses.
+- **Ejemplo:** las botas P107 del Sureste pasarían de 17.4 a 3.5 meses de cobertura al transferirse a Ciudad de México.
+
+**La diferencia entre regiones es muy grande.**
+
+| Región | Duración del inventario | Cumplimiento de venta | Ventas del periodo |
+|---|---|---|---|
+| Ciudad de México | 3.0 meses | 33.5% | $112.6 millones |
+| Sureste | 13.4 meses | 6.7% | $14.8 millones |
+
+El Sureste también es la región con más inventario en niveles Alto y Crítico ($10.9 millones), seguida del Noroeste ($9.7 millones) y del Sur ($9.2 millones).
+
+**El calzado concentra el mayor valor en riesgo.**
+
+- **Ventas:** tenis y botas son las subcategorías que más venden, con $53.3 y $47.1 millones.
+- **Rotación:** están entre las de menor cumplimiento (14.6%) y mayor cobertura (8.9 meses los tenis y 9.7 las botas).
+- **Prioridades:** las botas y los tenis ocupan los primeros lugares de la lista por valor del inventario, con hasta $526 mil por producto-región.
+- **Sobrestock:** 58 de los 112 producto-región de tenis están en nivel Alto o Crítico.
+
+**El problema empeoró de 2024 a 2025.**
+
+| Indicador | Cambio contra 2024 |
+|---|---|
+| Ventas | +2.3% |
+| Unidades vendidas | +0.3% |
+| Valor del inventario al cierre | +7.6% |
+| Inventario en niveles Alto y Crítico | +3.5 puntos, hasta 41.0% del valor |
+
+Además, el cumplimiento de venta es de apenas 17.0%. DanuStore sigue comprando más de lo que vende.
+
+**La temporada de noviembre y diciembre es la única que reduce el sobrestock.** En esos meses las ventas mensuales suben de cerca de $12 millones a cerca de $16 millones. La parte del inventario en niveles Alto y Crítico baja de alrededor de 50% a entre 33% y 41%, y vuelve a subir en enero. Conviene aprovechar esa temporada para desplazar el inventario acumulado y no hacer pedidos grandes para el inicio del año.
+
+**El mismo producto puede necesitar acciones opuestas según la región.** La consulta de pronósticos lo muestra:
+
+- **Botas P113 en el Sureste:** tienen 99% de probabilidad de estar en nivel Crítico el siguiente trimestre, y el tablero recomienda transferirlas a Ciudad de México.
+- **Noroeste completo:** sus 130 productos quedan pronosticados en nivel Alto (99) o Crítico (31).
+
+Esto confirma que las decisiones de compra y distribución deben tomarse por producto y por región, y no solo por producto.
