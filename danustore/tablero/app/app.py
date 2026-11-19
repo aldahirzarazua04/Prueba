@@ -2,8 +2,9 @@
 Movimiento de Inventario - DanuStore  ·  v2 (Plan de acción + Diagnóstico)
 Elaborado por Nexxus Consulting · Equipo 6 · TI3002C
 
-Datos : data_DanuStore_Equipo6_Mensual.csv (en la misma carpeta que app.py)
-Logo  : logo_danu.png (opcional, en la misma carpeta)
+Datos : data_DanuStore_Equipo6_Mensual.csv, leído directamente desde Google Drive
+        (ruta guardada en rutas_drive.json; si no existe, se busca junto a app.py)
+Logo  : logo_danu.png (opcional, misma lógica)
 Modelo: Red neuronal MLP de la Etapa 5.1
         StandardScaler + MLP(64), alpha=0.001, learning_rate_init=0.001,
         partición 70/30 estratificada, random_state=42.
@@ -12,6 +13,7 @@ Modelo: Red neuronal MLP de la Etapa 5.1
 Ejecutar:  streamlit run app.py
 """
 import base64
+import json
 import html
 from datetime import date
 from pathlib import Path
@@ -28,8 +30,11 @@ from sklearn.preprocessing import StandardScaler
 st.set_page_config(page_title="Movimiento de Inventario - DanuStore", layout="wide")
 
 CARPETA = Path(__file__).parent
-ARCHIVO = CARPETA / "data_DanuStore_Equipo6_Mensual.csv"
-LOGO_DANU = CARPETA / "logo_danu.png"
+# Rutas de Google Drive que guarda el paso 2 del notebook; si no existen, se usan archivos junto a app.py
+RUTAS_DRIVE = CARPETA / "rutas_drive.json"
+_rutas = json.loads(RUTAS_DRIVE.read_text(encoding="utf-8")) if RUTAS_DRIVE.exists() else {}
+ARCHIVO = Path(_rutas.get("data") or CARPETA / "data_DanuStore_Equipo6_Mensual.csv")
+LOGO_DANU = Path(_rutas.get("logo") or CARPETA / "logo_danu.png")
 RANDOM_STATE = 42
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -275,7 +280,7 @@ def grafica_linea(x, y, color, titulo, sub, formato):
 # Encabezado, filtros y carga
 # ──────────────────────────────────────────────────────────────────────────────
 if not ARCHIVO.exists():
-    st.error(f"No se encontró {ARCHIVO.name}. Colócalo en la misma carpeta que app.py.")
+    st.error(f"No se encontró {ARCHIVO}. Vuelve a correr el paso 2 del notebook para localizar la data en Google Drive.")
     st.stop()
 
 logo_danu = ""
