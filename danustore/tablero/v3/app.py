@@ -49,11 +49,13 @@ RANDOM_STATE = 42
 # ──────────────────────────────────────────────────────────────────────────────
 # Paleta y catálogos
 # ──────────────────────────────────────────────────────────────────────────────
-NAVY, TINTA = "#1F3A5F", "#1D2733"
-GRIS = "#4B5563"            # texto secundario (contraste 7.6:1 sobre blanco)
-GRIS_SUAVE = "#5F6B7A"      # texto terciario (contraste 5.4:1 sobre blanco)
-FONDO, BORDE = "#E6EAF0", "#C3CCD6"
-SOMBRA = "0 1px 3px rgba(16,24,40,.10), 0 1px 2px rgba(16,24,40,.06)"
+NAVY, TINTA, ACENTO = "#1B314D", "#17212B", "#2B5C8A"
+GRIS = "#4A5563"            # texto secundario (contraste 7.6:1 sobre blanco)
+GRIS_SUAVE = "#5D6875"      # texto terciario (contraste 5.6:1 sobre blanco)
+FONDO, BORDE, LINEA = "#E9ECF0", "#CDD4DC", "#E4E8ED"
+SOMBRA = "0 1px 2px rgba(16,24,40,.08)"
+FUENTE = "'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif"
+FUENTE_TIT = "'Source Serif 4', Georgia, serif"
 NIVELES = ["Bajo", "Medio", "Alto", "Crítico"]
 COL_NIVEL = ["#2E9E5B", "#D9A21B", "#E07A2E", "#C0392B"]
 PILL = [("#DFF2E7", "#1E6B41"), ("#FDF1D6", "#6B4F00"), ("#FCE6D6", "#8A3F0C"), ("#FBE3E0", "#9A2A1F")]
@@ -63,6 +65,7 @@ SIGNIFICADO = ["El inventario se vende en pocos meses. Es el nivel sano.",
                "Más de un año para vender lo que hay. Dinero detenido que se debe liberar."]
 ACCIONES = ["Reducir compras", "Transferir", "Reabastecer", "Mantener"]
 COL_ACCION = ["#B03A2E", "#D9822B", "#2E9E5B", "#6B7785"]
+ACTIVA = ["Se activa con nivel Alto o Crítico", "Se activa con nivel Crítico", "Se activa con nivel Bajo", "Se activa con nivel Bajo o Medio"]
 NIVELES_ACCION = [[2, 3], [3], [0], [0, 1]]
 QUE_HACER = ["Pausar o reducir el próximo pedido y activar promociones.",
              "Mover inventario a regiones de mayor rotación antes de comprar.",
@@ -91,35 +94,41 @@ ICONOS = {
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Estilo global (CSS): fondo más oscuro que los paneles y menú lateral azul marino
+# Estilo global (CSS): fuentes, fondo más oscuro que los paneles y menú lateral oscuro
 # ──────────────────────────────────────────────────────────────────────────────
 st.markdown(f"""
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap');
   [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{ background: {FONDO}; }}
-  .block-container {{ padding-top: 2.2rem; max-width: 1360px; }}
-  html, body, [class*="css"] {{ font-family: 'Segoe UI', Inter, system-ui, sans-serif; }}
-  [data-testid="stTabs"] [role="tablist"] {{ gap: 6px; margin-top: 14px; }}
-  [data-testid="stTab"] {{ background: #FFFFFF; border: 1px solid {BORDE}; border-bottom: none;
-      border-radius: 10px 10px 0 0; padding: 8px 18px !important; }}
-  [data-testid="stTab"] p {{ font-size: 15px; font-weight: 700; color: {TINTA}; }}
-  [data-testid="stTab"][aria-selected="true"] {{ background: {NAVY}; border-color: {NAVY}; }}
-  [data-testid="stTab"][aria-selected="true"] p {{ color: #FFFFFF; }}
-  .stPlotlyChart {{ background: #FFFFFF; border: 1px solid {BORDE}; border-radius: 12px; padding: 8px 6px 0; box-shadow: {SOMBRA}; }}
-  [data-testid="stDataFrame"] {{ background: #FFFFFF; border: 1px solid {BORDE}; border-radius: 10px; padding: 4px; }}
+  .block-container {{ padding-top: 3.2rem; max-width: 1360px; }}
+  html, body, p, label, input, button, textarea, [class*="css"], [data-testid="stMarkdownContainer"] {{ font-family: {FUENTE}; }}
+  [data-testid="stTabs"] [role="tablist"] {{ gap: 4px; margin-top: 18px; border-bottom: 1px solid {BORDE}; }}
+  [data-testid="stTab"] {{ background: transparent; border: 1px solid transparent; border-bottom: none;
+      border-radius: 6px 6px 0 0; padding: 8px 18px !important; }}
+  [data-testid="stTab"] p {{ font-size: 14.5px; font-weight: 600; color: {GRIS}; }}
+  [data-testid="stTab"]:hover p {{ color: {TINTA}; }}
+  [data-testid="stTab"][aria-selected="true"] {{ background: #FFFFFF; border-color: {BORDE}; margin-bottom: -1px; }}
+  [data-testid="stTab"][aria-selected="true"] p {{ color: {TINTA}; }}
+  [data-baseweb="tab-highlight"] {{ background: {ACENTO} !important; }}
+  .stPlotlyChart {{ background: #FFFFFF; border: 1px solid {BORDE}; border-radius: 8px; padding: 10px 8px 0; box-shadow: {SOMBRA}; }}
+  [data-testid="stDataFrame"] {{ background: #FFFFFF; border: 1px solid {BORDE}; border-radius: 8px; padding: 4px; }}
   /* Menú lateral */
   [data-testid="stSidebar"] {{ background: {NAVY}; }}
   [data-testid="stSidebar"] * {{ color: #FFFFFF; }}
-  [data-testid="stSidebar"] label p {{ font-size: 13px !important; font-weight: 700 !important; color: #FFFFFF !important; }}
+  [data-testid="stSidebar"] label p {{ font-size: 12px !important; font-weight: 600 !important; letter-spacing: .06em; text-transform: uppercase; color: #C9D6E6 !important; }}
   [data-testid="stSidebar"] [data-baseweb="select"] *, [data-testid="stSidebar"] [data-baseweb="input"] *,
   [data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-testid="stDateInputField"] * {{ color: {TINTA} !important; }}
-  [data-testid="stSidebar"] summary {{ background: rgba(255,255,255,.12) !important; }}
-  [data-testid="stSidebar"] summary * {{ color: #FFFFFF !important; font-weight: 700; }}
-  [data-testid="stSidebar"] [data-testid="stExpander"] {{ background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; }}
-  [data-testid="stSidebar"] button[kind="secondary"] {{ background: #FFFFFF; border: none; }}
-  [data-testid="stSidebar"] button[kind="secondary"] p {{ color: {NAVY} !important; font-weight: 700; }}
-  [data-testid="stSidebar"] hr {{ border-color: rgba(255,255,255,.25); }}
-  [data-testid="stDownloadButton"] button {{ background: {NAVY}; border: none; }}
-  [data-testid="stDownloadButton"] button * {{ color: #FFFFFF !important; font-weight: 700; }}
+  [data-testid="stSidebar"] [data-testid="stExpander"] {{ background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 8px; }}
+  [data-testid="stSidebar"] summary {{ background: transparent !important; }}
+  [data-testid="stSidebar"] summary * {{ color: #FFFFFF !important; font-weight: 600; }}
+  [data-testid="stSidebar"] button[kind="secondary"] {{ background: transparent; border: 1px solid rgba(255,255,255,.55); border-radius: 6px; }}
+  [data-testid="stSidebar"] button[kind="secondary"]:hover {{ background: rgba(255,255,255,.10); }}
+  [data-testid="stSidebar"] button[kind="secondary"] p {{ color: #FFFFFF !important; font-weight: 600; }}
+  [data-testid="stSidebar"] hr {{ border-color: rgba(255,255,255,.22); }}
+  [data-testid="stDownloadButton"] button {{ background: #FFFFFF; border: 1px solid {ACENTO}; border-radius: 6px; }}
+  [data-testid="stDownloadButton"] button * {{ color: {ACENTO} !important; font-weight: 600; }}
+  [data-testid="stDownloadButton"] button:hover {{ background: #EEF3F9; }}
+  [data-testid="stWidgetLabel"] p {{ font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: {GRIS}; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -199,7 +208,7 @@ def etiqueta_mes(t: int) -> str:
 def pill(k: int, chico=False) -> str:
     bg, fg = PILL[k]
     pad, fs = ("1px 7px", 11) if chico else ("2px 10px", 12)
-    return f'<span style="display:inline-block;padding:{pad};border-radius:10px;font-size:{fs}px;font-weight:700;background:{bg};color:{fg};border:1px solid {fg}33;">{NIVELES[k]}</span>'
+    return f'<span style="display:inline-block;padding:{pad};border-radius:4px;font-size:{fs}px;font-weight:600;background:{bg};color:{fg};border:1px solid {fg}40;">{NIVELES[k]}</span>'
 
 
 def svg_img(svg: str, w: int, h: int) -> str:
@@ -224,43 +233,72 @@ def punto(color: str, s: int = 9) -> str:
 # ──────────────────────────────────────────────────────────────────────────────
 # Componentes visuales
 # ──────────────────────────────────────────────────────────────────────────────
-PANEL = f"background:#FFFFFF;border:1px solid {BORDE};border-radius:12px;box-shadow:{SOMBRA};font-family:'Segoe UI',Inter,sans-serif;color:{TINTA};box-sizing:border-box;"
+PANEL = f"background:#FFFFFF;border:1px solid {BORDE};border-radius:8px;box-shadow:{SOMBRA};font-family:{FUENTE};color:{TINTA};box-sizing:border-box;"
+ETIQ = f"font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:{GRIS};"
+CIFRA = f"font-size:30px;font-weight:600;color:{TINTA};font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.1;"
+TXT = f"font-size:13px;line-height:1.45;color:{GRIS};"
 
 
 def encabezado_seccion(num: str, icono_: str, titulo: str, sub: str):
     st.html(f"""
-    <div style="display:flex;align-items:center;gap:18px;padding:14px 20px;margin:22px 0 10px;{PANEL}border-left:6px solid {NAVY};">
-      <span style="font-size:32px;font-weight:700;line-height:1;color:{NAVY};opacity:.35;">{num}</span>
-      <span style="width:42px;height:42px;border-radius:10px;background:#E3ECF7;display:flex;align-items:center;justify-content:center;flex:none;">
-        {icono(icono_)}</span>
-      <div style="display:flex;flex-direction:column;gap:4px;">
-        <span style="font-size:20px;font-weight:700;color:{NAVY};">{esc(titulo)}</span>
-        <span style="font-size:13.5px;color:{GRIS};">{esc(sub)}</span>
-      </div>
+    <div style="margin:36px 0 14px;padding-bottom:10px;border-bottom:1px solid {BORDE};font-family:{FUENTE};">
+      <div style="font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:{ACENTO};">Sección {num}</div>
+      <div style="font-family:{FUENTE_TIT};font-size:24px;font-weight:600;color:{TINTA};margin-top:4px;line-height:1.25;">{esc(titulo)}</div>
+      <div style="font-size:14px;color:{GRIS};margin-top:4px;">{esc(sub)}</div>
     </div>""")
 
 
-def nota(texto_html: str, color: str = NAVY):
-    """Recuadro de explicación para el usuario de negocio."""
-    st.html(f'<div style="padding:12px 16px;margin:4px 0 10px;background:#F3F7FC;border:1px solid #BFD3EA;border-left:5px solid {color};'
-            f'border-radius:10px;font-family:Segoe UI,Inter,sans-serif;font-size:13.5px;line-height:1.55;color:{TINTA};">{texto_html}</div>')
+def nota(texto_html: str, color: str = ACENTO):
+    """Texto de lectura para el usuario de negocio, debajo de una gráfica o al inicio de una pestaña."""
+    st.html(f'<div style="margin:10px 0 2px;padding:2px 0 2px 14px;border-left:3px solid {color};font-family:{FUENTE};'
+            f'font-size:14px;line-height:1.6;color:{TINTA};max-width:1000px;">{texto_html}</div>')
 
 
 def tarjeta(titulo: str, sub: str, cuerpo: str, alto: int | None = None) -> str:
-    h = f"min-height:{alto}px;" if alto else ""
+    """alto: altura fija en px. Junto a una gráfica de Plotly con la misma altura, ambas quedan del mismo tamaño."""
+    h = f"height:{alto}px;overflow:hidden;" if alto else ""
     return f"""
     <div style="{h}padding:18px 20px;{PANEL}display:flex;flex-direction:column;gap:14px;">
       <div style="display:flex;flex-direction:column;gap:3px;">
-        <span style="font-size:15px;font-weight:700;">{esc(titulo)}</span>
-        <span style="font-size:12.5px;color:{GRIS};">{esc(sub)}</span>
+        <span style="font-size:15px;font-weight:600;color:{TINTA};">{esc(titulo)}</span>
+        <span style="{TXT}">{esc(sub)}</span>
       </div>{cuerpo}
     </div>"""
 
 
+def fila_tarjetas(tarjetas, gap: int = 14) -> str:
+    """Fila de tarjetas alineadas. Cada tarjeta es una lista de renglones (HTML) y todas tienen los mismos renglones.
+    Con CSS subgrid, cada renglón toma la misma altura en todas las tarjetas, así las cifras, los montos
+    y los textos quedan a la misma altura aunque un título ocupe dos líneas."""
+    n = len(tarjetas[0])
+    cards = "".join(
+        f'<div style="{PANEL}display:grid;grid-row:span {n};grid-template-rows:subgrid;row-gap:10px;padding:16px 18px;">'
+        + "".join(f'<div style="min-width:0;align-self:start;">{r}</div>' for r in renglones) + "</div>"
+        for renglones in tarjetas)
+    return (f'<div style="display:grid;grid-template-columns:repeat({len(tarjetas)},minmax(0,1fr));'
+            f'grid-template-rows:repeat({n},auto);column-gap:{gap}px;row-gap:0;">{cards}</div>')
+
+
+def muestra(color: str, s: int = 10) -> str:
+    """Cuadro de color que identifica un nivel o una acción."""
+    return f'<span style="width:{s}px;height:{s}px;border-radius:2px;display:inline-block;flex:none;background:{color};"></span>'
+
+
+def titulo_tarjeta(color: str, texto: str, derecha: str = "") -> str:
+    return (f'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">'
+            f'<span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:{TINTA};">{muestra(color)}{esc(texto)}</span>'
+            f'<span style="font-size:12px;font-weight:600;color:{GRIS};white-space:nowrap;">{derecha}</span></div>')
+
+
+def cifra(valor: str, unidad: str = "", color: str = TINTA) -> str:
+    return (f'<span style="{CIFRA}color:{color};">{esc(valor)}</span>'
+            + (f'<span style="font-size:13.5px;color:{GRIS};margin-left:6px;">{esc(unidad)}</span>' if unidad else ""))
+
+
 def tabla(columnas, filas, alto_max: int | None = None, fuente: int = 13) -> str:
     """columnas: [(titulo, 'l'|'r')]; filas: listas de celdas HTML ya formateadas."""
-    th = f"padding:8px 10px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:{GRIS};border-bottom:2px solid {BORDE};position:sticky;top:0;background:#F7F9FB;"
-    td = "padding:8px 10px;border-bottom:1px solid #E6EAF0;font-variant-numeric:tabular-nums;white-space:nowrap;"
+    th = f"padding:8px 10px;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:{GRIS};border-bottom:1px solid {BORDE};position:sticky;top:0;background:#FFFFFF;"
+    td = f"padding:9px 10px;border-bottom:1px solid {LINEA};font-variant-numeric:tabular-nums;white-space:nowrap;"
     cab = "".join(f'<th style="{th}text-align:{"right" if a == "r" else "left"};">{esc(c)}</th>' for c, a in columnas)
     cuerpo = "".join("<tr>" + "".join(
         f'<td style="{td}text-align:{"right" if a == "r" else "left"};">{celda}</td>' for celda, (_, a) in zip(fila, columnas)) + "</tr>"
@@ -268,23 +306,20 @@ def tabla(columnas, filas, alto_max: int | None = None, fuente: int = 13) -> str
     if not filas:
         cuerpo = f'<tr><td colspan="{len(columnas)}" style="{td}color:{GRIS};">Sin registros para los filtros seleccionados.</td></tr>'
     caja = f"max-height:{alto_max}px;overflow:auto;" if alto_max else "overflow-x:auto;"
-    return f'<div style="{caja}"><table style="width:100%;border-collapse:collapse;font-size:{fuente}px;color:{TINTA};">' \
+    return f'<div style="{caja}"><table style="width:100%;border-collapse:collapse;font-size:{fuente}px;color:{TINTA};font-family:{FUENTE};">' \
            f'<thead><tr>{cab}</tr></thead><tbody>{cuerpo}</tbody></table></div>'
 
 
-def kpi_html(titulo, valor, unidad, delta, bueno_si_sube, sufijo="%", vs="vs año anterior", ayuda="") -> str:
+def kpi(titulo, valor, unidad, delta, bueno_si_sube, sufijo="%", vs="vs año anterior", ayuda="") -> list:
     if delta is None or not np.isfinite(delta):
-        tendencia, color = f"— <span style='color:{GRIS_SUAVE};font-weight:400;'>sin año anterior</span>", GRIS_SUAVE
+        tendencia = f'<span style="font-size:13px;color:{GRIS_SUAVE};">Sin año anterior</span>'
     else:
         bueno = (delta >= 0) == bueno_si_sube
         color = "#17693D" if bueno else "#A32D21"
-        tendencia = f"{'▲' if delta >= 0 else '▼'} {delta:+.1f}{sufijo} <span style='color:{GRIS_SUAVE};font-weight:400;'>{vs}</span>"
-    ayuda_html = f'<span style="font-size:11.5px;color:{GRIS_SUAVE};">{esc(ayuda)}</span>' if ayuda else ""
-    return f"""<div style="min-height:128px;height:100%;padding:14px 16px;{PANEL}border-top:4px solid {NAVY};display:flex;flex-direction:column;justify-content:space-between;gap:4px;">
-      <span style="font-size:12.5px;font-weight:700;color:{GRIS};">{esc(titulo)}</span>
-      <span><span style="font-size:27px;font-weight:800;color:{NAVY};">{esc(valor)}</span> <span style="font-size:13px;color:{GRIS};">{esc(unidad)}</span></span>
-      {ayuda_html}
-      <span style="font-size:12.5px;font-weight:700;color:{color};">{tendencia}</span></div>"""
+        tendencia = (f'<span style="font-size:13px;font-weight:600;color:{color};font-variant-numeric:tabular-nums;">'
+                     f'{"▲" if delta >= 0 else "▼"} {delta:+.1f}{sufijo}</span> <span style="font-size:13px;color:{GRIS_SUAVE};">{vs}</span>')
+    return [f'<span style="{ETIQ}">{esc(titulo)}</span>', cifra(valor, unidad), f'<span style="{TXT}">{esc(ayuda)}</span>',
+            f'<div style="border-top:1px solid {LINEA};padding-top:8px;">{tendencia}</div>']
 
 
 def grid(celdas, columnas: int, gap: int = 14) -> str:
@@ -292,19 +327,20 @@ def grid(celdas, columnas: int, gap: int = 14) -> str:
 
 
 def estilo_fig(fig, titulo, sub, alto=360, leyenda=True):
-    fig.update_layout(height=alto, margin=dict(l=12, r=12, t=86, b=10), plot_bgcolor="white", paper_bgcolor="white",
-                      title=dict(text=f"<b>{titulo}</b><br><span style='font-size:12.5px;color:{GRIS}'>{sub}</span>",
-                                 x=0.01, y=0.96, font=dict(size=15.5, color=TINTA)),
-                      font=dict(family="Segoe UI, Inter, sans-serif", size=12.5, color=TINTA), showlegend=leyenda,
-                      legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1, font=dict(size=12), traceorder="normal"),
-                      hoverlabel=dict(bgcolor="white", font_size=12.5))
-    fig.update_yaxes(gridcolor="#E6EAF0", zeroline=False, tickfont=dict(color=GRIS))
+    fig.update_layout(height=alto, margin=dict(l=14, r=14, t=104, b=12), plot_bgcolor="white", paper_bgcolor="white",
+                      title=dict(text=titulo, x=0.012, xanchor="left", y=0.965, yanchor="top",
+                                 font=dict(family="IBM Plex Sans, Helvetica Neue, Arial, sans-serif", size=15, color=TINTA, weight=600),
+                                 subtitle=dict(text=sub, font=dict(family="IBM Plex Sans, Helvetica Neue, Arial, sans-serif", size=13, color=GRIS))),
+                      font=dict(family="IBM Plex Sans, Helvetica Neue, Arial, sans-serif", size=12.5, color=TINTA), showlegend=leyenda,
+                      legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0, font=dict(size=12.5), traceorder="normal"),
+                      hoverlabel=dict(bgcolor="white", font_size=13, font_family="IBM Plex Sans, Arial, sans-serif"))
+    fig.update_yaxes(gridcolor=LINEA, zeroline=False, tickfont=dict(color=GRIS))
     fig.update_xaxes(showgrid=False, tickfont=dict(color=GRIS))
     return fig
 
 
 def descargar(df: pd.DataFrame, nombre: str, clave: str):
-    st.download_button("⬇ Descargar CSV", df.to_csv(index=False).encode("utf-8-sig"), file_name=nombre,
+    st.download_button("Descargar CSV", df.to_csv(index=False).encode("utf-8-sig"), file_name=nombre,
                        mime="text/csv", key=clave)
 
 
@@ -338,13 +374,13 @@ def limpiar_filtros():
 # ──────────────────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.html(f"""
-    <div style="display:flex;align-items:center;gap:10px;padding:4px 0 10px;font-family:'Segoe UI',Inter,sans-serif;">
+    <div style="display:flex;align-items:center;gap:10px;padding:4px 0 10px;font-family:{FUENTE};">
       {svg_img(LOGO_NEXXUS, 30, 30)}
       <div style="display:flex;flex-direction:column;line-height:1;"><span style="font-size:17px;font-weight:700;color:#FFFFFF;">nexxus</span>
         <span style="font-size:8px;font-weight:600;letter-spacing:.32em;color:#A9C4E4;margin-top:3px;">CONSULTING</span></div>
     </div>
-    <div style="font-family:'Segoe UI',Inter,sans-serif;font-size:18px;font-weight:700;color:#FFFFFF;margin:6px 0 2px;">Filtros</div>
-    <div style="font-family:'Segoe UI',Inter,sans-serif;font-size:12.5px;color:#D6E2F0;">Se aplican a todas las pestañas del tablero.</div>""")
+    <div style="font-family:{FUENTE_TIT};font-size:20px;font-weight:600;color:#FFFFFF;margin:10px 0 2px;">Filtros</div>
+    <div style="font-family:{FUENTE};font-size:12.5px;color:#D6E2F0;">Se aplican a todas las pestañas del tablero.</div>""")
     f_reg = st.selectbox("Región", ["Todas"] + sorted(dp["Región"].unique()), key="f_reg")
     f_cat = st.selectbox("Categoría", ["Todas"] + ORDEN_CATEGORIA, key="f_cat")
     base_sub = dp if f_cat == "Todas" else dp[dp["Categoría"] == f_cat]
@@ -357,11 +393,11 @@ with st.sidebar:
     st.divider()
     with st.expander("¿Qué significa cada nivel?", expanded=True):
         st.html("".join(
-            f'<div style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-family:Segoe UI,Inter,sans-serif;">'
-            f'<span style="flex:none;margin-top:3px;">{punto(COL_NIVEL[k], 12)}</span>'
+            f'<div style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-family:{FUENTE};">'
+            f'<span style="flex:none;margin-top:4px;">{muestra(COL_NIVEL[k], 11)}</span>'
             f'<span style="font-size:12.5px;line-height:1.45;color:#FFFFFF;"><b>{NIVELES[k]}</b> ({RANGOS[k]} de inventario). '
             f'<span style="color:#D6E2F0;">{SIGNIFICADO[k]}</span></span></div>' for k in range(4)) +
-            '<div style="font-size:11.5px;line-height:1.45;color:#D6E2F0;font-family:Segoe UI,Inter,sans-serif;">'
+            f'<div style="font-size:11.5px;line-height:1.45;color:#D6E2F0;font-family:{FUENTE};">'
             'Los meses de inventario indican cuánto tardaría en venderse el stock al ritmo de venta actual.</div>')
 
 ini, fin = fechas if isinstance(fechas, tuple) and len(fechas) == 2 else (date(2024, 1, 1), date(2025, 12, 31))
@@ -411,11 +447,11 @@ vista = " · ".join(x for x in [f_reg if f_reg != "Todas" else "Todas las region
                                f_cat if f_cat != "Todas" else "Todas las categorías",
                                f_sub if f_sub != "Todas" else None, f_prod if f_prod != "Todos" else None] if x)
 st.html(f"""
-<div style="padding:16px 22px;border-radius:12px;background:{NAVY};color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;gap:16px;font-family:'Segoe UI',Inter,sans-serif;box-shadow:{SOMBRA};">
-  <div style="display:flex;flex-direction:column;gap:4px;">
-    <span style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#A9C4E4;">Tablero de inventario</span>
-    <span style="font-size:24px;font-weight:700;">Movimiento de Inventario - DanuStore</span>
-    <span style="font-size:13px;color:#D6E2F0;">Vista: {esc(vista)} · {etiqueta_mes(T0)} a {etiqueta_mes(T1)}</span>
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:4px 0 14px;border-bottom:2px solid {TINTA};font-family:{FUENTE};">
+  <div style="display:flex;flex-direction:column;gap:6px;">
+    <span style="font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:{ACENTO};">Nexxus Consulting · Tablero de inventario</span>
+    <span style="font-family:{FUENTE_TIT};font-size:32px;font-weight:600;color:{TINTA};line-height:1.15;">Movimiento de Inventario - DanuStore</span>
+    <span style="font-size:14px;color:{GRIS};">{esc(vista)} · {etiqueta_mes(T0)} a {etiqueta_mes(T1)}</span>
   </div>
   <div>{logo_danu}</div>
 </div>""")
@@ -441,20 +477,20 @@ with tab_pan:
         ventas, uds, esp = rango["sales_amount"].sum(), rango["units_sold"].sum(), rango["units_expected"].sum()
         inv = cierre["valor_inv"].sum()
         div_u, suf_u = (1e6, "M uds") if uds >= 1e6 else (1e3, "K uds") if uds >= 1e3 else (1, "uds")
-        st.html('<div style="height:8px;"></div>' + grid([
-            kpi_html("Ventas", dinero(ventas).replace(" M", "").replace(" K", ""), "M" if ventas >= 1e6 else "K",
+        st.html('<div style="height:10px;"></div>' + fila_tarjetas([
+            kpi("Ventas", dinero(ventas).replace(" M", "").replace(" K", ""), "M" if ventas >= 1e6 else "K",
                      var(cur["sales_amount"].sum(), prev["sales_amount"].sum()), True, ayuda="Monto vendido en el periodo"),
-            kpi_html("Unidades vendidas", f"{uds / div_u:,.2f}" if div_u > 1 else f"{uds:,}", suf_u,
+            kpi("Unidades vendidas", f"{uds / div_u:,.2f}" if div_u > 1 else f"{uds:,}", suf_u,
                      var(cur["units_sold"].sum(), prev["units_sold"].sum()), True, ayuda="Piezas vendidas en el periodo"),
-            kpi_html("Cumplimiento de venta", f"{uds / esp * 100:.1f}", "%",
+            kpi("Cumplimiento de venta", f"{uds / esp * 100:.1f}", "%",
                      var(cumpl(cur), cumpl(prev)) if cur_t else None, True, ayuda="Vendido ÷ venta esperada"),
-            kpi_html("Inventario al cierre", dinero(inv).replace(" M", "").replace(" K", ""), "M" if inv >= 1e6 else "K",
+            kpi("Inventario al cierre", dinero(inv).replace(" M", "").replace(" K", ""), "M" if inv >= 1e6 else "K",
                      (inv / cierre_prev["valor_inv"].sum() - 1) * 100 if len(cierre_prev) and cierre_prev["valor_inv"].sum() else None, False,
                      ayuda=f"Valor del stock en {etiqueta_mes(T1)}"),
-            kpi_html("Inventario en Alto y Crítico", f"{alto(cierre):.1f}", "% del valor",
+            kpi("Inventario en Alto y Crítico", f"{alto(cierre):.1f}", "% del valor",
                      alto(cierre) - alto(cierre_prev) if len(cierre_prev) else None, False, sufijo=" pp",
                      ayuda="Parte del inventario con sobrestock"),
-        ], 5))
+        ]))
 
         # 01 · Ventas vs inventario en riesgo (doble eje)
         encabezado_seccion("01", "trend", "¿Cómo se comportan las ventas y el inventario?",
@@ -491,17 +527,16 @@ with tab_pan:
         tarjetas = []
         for k, n in enumerate(NIVELES):
             g = cierre[cierre["nivel_obs"] == k]
-            tarjetas.append(f"""
-            <div style="min-height:220px;height:100%;padding:16px 18px;{PANEL}border-top:6px solid {COL_NIVEL[k]};display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
-              <span style="display:flex;justify-content:space-between;align-items:center;">{pill(k)}<span style="font-size:12px;font-weight:700;color:{PILL[k][1]};">{RANGOS[k]}</span></span>
-              <span style="font-size:12.5px;line-height:1.4;color:{GRIS};">{SIGNIFICADO[k]}</span>
-              <span><span style="font-size:30px;font-weight:800;color:{NAVY};">{pct(g['valor_inv'].sum(), total_inv)}</span>
-                <span style="font-size:12.5px;color:{GRIS};">del valor del inventario</span></span>
-              <span style="display:flex;flex-direction:column;gap:3px;border-top:1px solid #E6EAF0;padding-top:8px;font-size:12.5px;color:{GRIS};">
-                <span><b style="color:{TINTA};">{len(g):,}</b> producto–región · <b style="color:{TINTA};">{dinero(g['valor_inv'].sum())}</b></span>
-                <span>Cumplimiento de venta: <b style="color:{TINTA};">{pct(g['units_sold'].sum(), g['units_expected'].sum())}</b></span></span>
-            </div>""")
-        st.html(grid(tarjetas, 4))
+            tarjetas.append([
+                titulo_tarjeta(COL_NIVEL[k], n, RANGOS[k]),
+                f'<span style="{TXT}">{SIGNIFICADO[k]}</span>',
+                cifra(pct(g["valor_inv"].sum(), total_inv), "del valor del inventario"),
+                f'<div style="border-top:1px solid {LINEA};padding-top:8px;display:flex;justify-content:space-between;font-size:13px;color:{GRIS};">'
+                f'<span>{len(g):,} producto–región</span><b style="color:{TINTA};font-variant-numeric:tabular-nums;">{dinero(g["valor_inv"].sum())}</b></div>',
+                f'<div style="display:flex;justify-content:space-between;font-size:13px;color:{GRIS};">'
+                f'<span>Cumplimiento de venta</span><b style="color:{TINTA};font-variant-numeric:tabular-nums;">{pct(g["units_sold"].sum(), g["units_expected"].sum())}</b></div>',
+            ])
+        st.html(fila_tarjetas(tarjetas))
 
         # 03 · Regiones
         encabezado_seccion("03", "pin", "¿En qué regiones está el problema?",
@@ -513,7 +548,7 @@ with tab_pan:
         for k in range(4):
             fig.add_bar(y=reg.index, x=reg[k] / 1e6, orientation="h", name=NIVELES[k], marker_color=COL_NIVEL[k],
                         hovertemplate="%{y}<br>" + NIVELES[k] + ": $%{x:,.1f} M<extra></extra>")
-        estilo_fig(fig, "Inventario por nivel de sobrestock", f"Valor del inventario al cierre ($ M) · ordenado por Alto + Crítico", alto=380)
+        estilo_fig(fig, "Inventario por nivel de sobrestock", "Valor del inventario al cierre ($ M)", alto=380)
         fig.update_layout(barmode="stack", xaxis=dict(title="$ millones", showgrid=True, gridcolor="#E6EAF0"))
         izq.plotly_chart(fig, width="stretch")
         cob = cierre.groupby("Región")["Dias_Cobertura_Inventario"].median().div(30.4).sort_values()
@@ -543,7 +578,7 @@ with tab_pan:
         for k in range(4):
             fig.add_bar(y=sc.index, x=sc[k], orientation="h", name=NIVELES[k], marker_color=COL_NIVEL[k],
                         hovertemplate="%{y}<br>" + NIVELES[k] + ": %{x:.0f}% de sus producto–región<extra></extra>")
-        estilo_fig(fig, "Nivel de sobrestock por subcategoría", "% de los producto–región de cada subcategoría al cierre · ordenado por Alto + Crítico", alto=470)
+        estilo_fig(fig, "Nivel de sobrestock por subcategoría", "% de los producto–región de cada subcategoría al cierre", alto=470)
         fig.update_layout(barmode="stack", xaxis=dict(title="% de producto–región", range=[0, 100], ticksuffix="%", showgrid=True, gridcolor="#E6EAF0"))
         der.plotly_chart(fig, width="stretch")
 
@@ -554,11 +589,6 @@ with tab_pro:
     if cierre.empty:
         st.warning("No hay datos para los filtros seleccionados.")
     else:
-        nota(f"<b>¿Cómo leer esta pestaña?</b> La red neuronal de la Etapa 5.1 pronostica en qué nivel de sobrestock estará cada producto–región "
-             f"durante los <b>próximos 3 meses ({etiqueta_mes(T1 + 1)} a {etiqueta_mes(T1 + 3)}) si no se hace nada</b>. Se compara contra el nivel de "
-             f"<b>hoy</b> ({etiqueta_mes(T1)}, el último mes del rango de fechas) para saber qué productos van a empeorar y actuar desde este mes. "
-             "En datos que no vio al entrenar, el modelo acierta 8 de cada 10 casos.")
-
         # 01 · Hoy vs en 3 meses
         encabezado_seccion("01", "shift", "¿Cómo va a cambiar el inventario si no se hace nada?",
                            f"Nivel de hoy ({etiqueta_mes(T1)}) contra el nivel pronosticado para los próximos 3 meses, por producto–región")
@@ -567,33 +597,32 @@ with tab_pro:
                   ("Se mantienen", fut == hoy, GRIS, "Siguen en el mismo nivel"),
                   ("Mejoran", fut < hoy, "#17693D", "Bajan de nivel de sobrestock")]
         a_crit = (fut == 3) & (hoy < 3)
-        cards = [f"""<div style="min-height:112px;padding:14px 16px;{PANEL}border-top:4px solid {c};display:flex;flex-direction:column;justify-content:space-between;">
-                   <span style="font-size:13px;font-weight:700;color:{c};">{t}</span>
-                   <span><span style="font-size:28px;font-weight:800;color:{NAVY};">{int(m.sum()):,}</span> <span style="font-size:12.5px;color:{GRIS};">producto–región ({pct(m.sum(), len(m))})</span></span>
-                   <span style="font-size:12.5px;color:{GRIS};">{s} · {dinero(cierre.loc[m, 'valor_inv'].sum())} de inventario</span></div>"""
+        cards = [[f'<span style="font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:{c};">{t}</span>',
+                  cifra(f"{int(m.sum()):,}", f"producto–región · {pct(m.sum(), len(m))}"),
+                  f'<span style="{TXT}">{s} · {dinero(cierre.loc[m, "valor_inv"].sum())} de inventario</span>']
                  for t, m, c, s in grupos]
-        cards.append(f"""<div style="min-height:112px;padding:14px 16px;{PANEL}border-top:4px solid {COL_NIVEL[3]};background:#FDF3F1;display:flex;flex-direction:column;justify-content:space-between;">
-                   <span style="font-size:13px;font-weight:700;color:#A32D21;">Pasan a Crítico</span>
-                   <span><span style="font-size:28px;font-weight:800;color:#A32D21;">{int(a_crit.sum()):,}</span> <span style="font-size:12.5px;color:{GRIS};">producto–región</span></span>
-                   <span style="font-size:12.5px;color:{GRIS};">Hoy no son críticos y lo serán en 3 meses · prioridad para actuar ya</span></div>""")
-        st.html(grid(cards, 4))
+        cards.append([f'<span style="font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#A32D21;">Pasan a Crítico</span>',
+                      cifra(f"{int(a_crit.sum()):,}", "producto–región", "#A32D21"),
+                      f'<span style="{TXT}">Hoy no son críticos y lo serán en 3 meses. Son la prioridad para actuar ya.</span>'])
+        st.html('<div style="height:4px;"></div>' + fila_tarjetas(cards))
+        st.html('<div style="height:14px;"></div>')
 
         izq, der = st.columns([1.15, 1])
         mat = pd.crosstab(hoy, fut).reindex(index=range(4), columns=range(4), fill_value=0)
         mx = max(mat.values.max(), 1)
-        celdas = [f'<div style="font-size:11.5px;font-weight:700;color:{GRIS};text-align:right;padding:6px;">Hoy ↓ · En 3 meses →</div>']
+        celdas = [f'<div style="{ETIQ}font-size:11px;text-align:right;padding:6px;">Hoy ↓ · En 3 meses →</div>']
         celdas += [f'<div style="text-align:center;padding:6px;">{pill(c)}</div>' for c in range(4)]
         for r in range(4):
             celdas.append(f'<div style="display:flex;justify-content:flex-end;align-items:center;padding:6px;">{pill(r)}</div>')
             for c in range(4):
                 v = int(mat.loc[r, c]); a = 0.12 + 0.6 * v / mx
                 base = (163, 45, 33) if c > r else (23, 105, 61) if c < r else (75, 85, 99)
-                celdas.append(f'<div style="text-align:center;padding:14px 4px;border-radius:8px;background:rgba({base[0]},{base[1]},{base[2]},{a:.2f});'
-                              f'font-size:17px;font-weight:800;color:{TINTA if a < .5 else "#FFFFFF"};">{v:,}</div>')
+                celdas.append(f'<div style="text-align:center;padding:14px 4px;border-radius:4px;background:rgba({base[0]},{base[1]},{base[2]},{a:.2f});'
+                              f'font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;color:{TINTA if a < .5 else "#FFFFFF"};">{v:,}</div>')
         matriz = (f'<div style="display:grid;grid-template-columns:150px repeat(4,1fr);gap:6px;align-items:center;">{"".join(celdas)}</div>'
                   f'<div style="display:flex;gap:16px;margin-top:10px;font-size:12px;color:{GRIS};">'
-                  f'<span>{punto("#A32D21", 10)} Empeoran</span><span>{punto("#4B5563", 10)} Se mantienen</span><span>{punto("#17693D", 10)} Mejoran</span></div>')
-        izq.html(tarjeta("Cambio de nivel en 3 meses", "Número de producto–región: filas = nivel de hoy, columnas = nivel pronosticado", matriz, alto=380))
+                  f'<span style="display:flex;align-items:center;gap:6px;">{muestra("#A32D21")} Empeoran</span><span style="display:flex;align-items:center;gap:6px;">{muestra("#4B5563")} Se mantienen</span><span style="display:flex;align-items:center;gap:6px;">{muestra("#17693D")} Mejoran</span></div>')
+        izq.html(tarjeta("Cambio de nivel en 3 meses", "Número de producto–región: filas = nivel de hoy, columnas = nivel pronosticado", matriz, alto=440))
         cont = pd.DataFrame({"Hoy": hoy.value_counts().reindex(range(4), fill_value=0),
                              "En 3 meses (sin acciones)": fut.value_counts().reindex(range(4), fill_value=0)})
         fig = go.Figure()
@@ -601,7 +630,7 @@ with tab_pro:
                     text=cont["Hoy"], textposition="outside")
         fig.add_bar(x=NIVELES, y=cont["En 3 meses (sin acciones)"], name="En 3 meses, sin acciones", marker_color=COL_NIVEL,
                     text=cont["En 3 meses (sin acciones)"], textposition="outside")
-        estilo_fig(fig, "Producto–región por nivel: hoy contra 3 meses", "Barras grises = hoy · barras de color = pronóstico sin acciones", alto=380)
+        estilo_fig(fig, "Producto–región por nivel: hoy contra 3 meses", "Barras grises = hoy · barras de color = pronóstico sin acciones", alto=440)
         fig.update_layout(barmode="group", showlegend=False, yaxis=dict(range=[0, cont.values.max() * 1.2 if cont.values.max() else 1]))
         der.plotly_chart(fig, width="stretch")
 
@@ -612,16 +641,16 @@ with tab_pro:
         for k, nombre in enumerate(ACCIONES):
             g = cierre[cierre["accion"] == k]
             top = ", ".join(g["Región"].value_counts().head(2).index) or "—"
-            niveles = "".join(pill(l, chico=True) for l in NIVELES_ACCION[k])
-            tarjetas.append(f"""
-            <div style="min-height:218px;height:100%;padding:16px 18px;{PANEL}border-top:6px solid {COL_ACCION[k]};display:flex;flex-direction:column;justify-content:space-between;">
-              <span style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;">{punto(COL_ACCION[k], 11)}{nombre}</span><span style="display:flex;gap:4px;">{niveles}</span></span>
-              <span><span style="font-size:30px;font-weight:800;color:{NAVY};">{len(g):,}</span> <span style="font-size:12.5px;color:{GRIS};">producto–región</span></span>
-              <span style="font-size:12.5px;color:{GRIS};"><b style="color:{TINTA};">{dinero(g['valor_inv'].sum())}</b> valor del inventario</span>
-              <span style="display:flex;flex-direction:column;gap:4px;border-top:1px solid #E6EAF0;padding-top:10px;font-size:12.5px;">
-                <span>{QUE_HACER[k]}</span><span style="color:{GRIS};">Regiones principales: <b style="color:{TINTA};">{esc(top)}</b></span></span>
-            </div>""")
-        st.html(grid(tarjetas, 4))
+            tarjetas.append([
+                titulo_tarjeta(COL_ACCION[k], nombre),
+                f'<span style="{TXT}">{ACTIVA[k]}</span>',
+                cifra(f"{len(g):,}", "producto–región"),
+                f'<div style="display:flex;justify-content:space-between;font-size:13px;color:{GRIS};">'
+                f'<span>Valor del inventario</span><b style="color:{TINTA};font-variant-numeric:tabular-nums;">{dinero(g["valor_inv"].sum())}</b></div>',
+                f'<div style="border-top:1px solid {LINEA};padding-top:8px;font-size:13px;line-height:1.45;color:{TINTA};">{QUE_HACER[k]}</div>',
+                f'<span style="{TXT}">Regiones principales: <b style="color:{TINTA};">{esc(top)}</b></span>',
+            ])
+        st.html(fila_tarjetas(tarjetas))
 
         # 03 · Prioridades por región
         encabezado_seccion("03", "pin", "¿Dónde actuar primero?",
@@ -634,7 +663,7 @@ with tab_pro:
         for k in (0, 1):
             fig.add_bar(y=lib.index, x=lib[k] / 1e6, orientation="h", name=ACCIONES[k], marker_color=COL_ACCION[k],
                         hovertemplate="%{y}<br>" + ACCIONES[k] + ": $%{x:,.1f} M<extra></extra>")
-        estilo_fig(fig, "Inventario por liberar por región", "Valor del inventario con acción de reducir compras o transferir ($ M)", alto=400)
+        estilo_fig(fig, "Inventario por liberar por región", "Inventario con acción de reducir compras o transferir ($ M)", alto=500)
         fig.update_layout(barmode="stack", xaxis=dict(title="$ millones", showgrid=True, gridcolor="#E6EAF0"))
         izq.plotly_chart(fig, width="stretch")
         trans = cierre[cierre["accion"] == 1].sort_values("valor_inv", ascending=False)
@@ -647,7 +676,7 @@ with tab_pro:
         der.html(tarjeta("Principales transferencias recomendadas",
                          f"Producto–región en nivel Crítico con destino de mayor rotación · {len(trans)} casos (lista completa en la pestaña 3)",
                          tabla([("Producto", "l"), ("Origen", "l"), ("Destino", "l"), ("Inventario", "r"), ("Meses (origen → destino)", "r")], filas_t),
-                         alto=400))
+                         alto=500))
 
         # 04 · Consulta
         encabezado_seccion("04", "search", "Consulta de un producto",
@@ -680,13 +709,13 @@ with tab_pro:
                       + (f'<span style="font-size:12px;color:{GRIS_SUAVE};">Nivel que realmente se observó en esos 3 meses: <b>{NIVELES[int(real)]}</b>.</span>' if pd.notna(real)
                          else f'<span style="font-size:12px;color:{GRIS_SUAVE};">Los 3 meses pronosticados todavía no tienen datos observados.</span>'))
             izq, der = st.columns(2)
-            izq.html(tarjeta("Resultado del pronóstico", f"{q_prod} · {q_reg}", cuerpo, alto=330))
+            izq.html(tarjeta("Resultado del pronóstico", f"{q_prod} · {q_reg}", cuerpo, alto=400))
             probs = [fila[f"p_{n}"] for n in NIVELES]
             fig = go.Figure(go.Bar(x=NIVELES, y=[p * 100 for p in probs], marker_color=COL_NIVEL,
                                    marker_opacity=[1 if i == k else .35 for i in range(4)],
                                    text=[f"{p:.0%}" for p in probs], textposition="outside",
                                    hovertemplate="%{x}: %{y:.1f}%<extra></extra>"))
-            estilo_fig(fig, "Probabilidad de cada nivel en 3 meses", "Qué tan seguro está el modelo de su pronóstico", alto=330, leyenda=False)
+            estilo_fig(fig, "Probabilidad de cada nivel en 3 meses", "Qué tan seguro está el modelo de su pronóstico", alto=400, leyenda=False)
             fig.update_layout(yaxis=dict(range=[0, 115], ticksuffix="%"))
             der.plotly_chart(fig, width="stretch")
 
@@ -761,7 +790,7 @@ with tab_det:
 # Pie de página
 # ──────────────────────────────────────────────────────────────────────────────
 st.html(f"""
-<div style="margin-top:22px;padding:14px 18px;{PANEL}font-size:12px;color:{GRIS};line-height:1.7;">
+<div style="margin-top:36px;padding:14px 0 6px;border-top:1px solid {BORDE};font-family:{FUENTE};font-size:12.5px;color:{GRIS};line-height:1.7;">
   <div><b style="color:{TINTA};">Niveles de sobrestock</b> (meses que tardaría en venderse el inventario): Bajo hasta {CORTES[0]:.1f} · Medio {CORTES[0]:.1f} a {CORTES[1]:.1f} · Alto {CORTES[1]:.1f} a {CORTES[2]:.1f} · Crítico más de {CORTES[2]:.1f}. "Hoy" es el nivel observado en el último mes del rango; "en 3 meses" es el pronóstico de la red neuronal si no se toman acciones.</div>
   <div><b style="color:{TINTA};">Acciones:</b> Reducir compras = Alto, o Crítico con demanda esperada baja · Transferir = Crítico con demanda media o alta · Reabastecer = Bajo con demanda alta · Mantener = el resto.</div>
   <div><b style="color:{TINTA};">Cálculos:</b> ventas, unidades y cumplimiento se acumulan en el rango de fechas; el inventario (restante × precio de lista) se toma solo del último mes del rango, sin acumular meses.</div>

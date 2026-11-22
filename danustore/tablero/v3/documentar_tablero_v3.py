@@ -35,15 +35,17 @@ Uno de los comentarios de los evaluadores fue que no se distinguían bien los pa
 - Los textos secundarios pasaron de un gris claro a uno más oscuro (`GRIS`), que se lee mejor sobre blanco.
 - Se agregó `SIGNIFICADO`, con una explicación sencilla de cada nivel de sobrestock, ya que también se comentó que no quedaba claro qué significa "Crítico", "Alto" o "Bajo".
 
-Los colores de los niveles (verde, amarillo, naranja y rojo) y de las acciones se mantienen, para que el tablero sea consistente con la versión anterior.
+También se definieron las fuentes del tablero: **IBM Plex Sans** para los textos y las cifras, y **Source Serif 4** para los títulos de las secciones y el encabezado. Se cambiaron porque las fuentes que traía el tablero son las que aparecen por defecto en muchas páginas, y con estas el tablero se ve más como un reporte formal.
+
+Los colores de los niveles (verde, amarillo, naranja y rojo) y de las acciones se mantienen, para que el tablero sea consistente con la versión anterior. Por último, se agregó `ACTIVA`, con el texto que indica con qué nivel se activa cada acción.
 """),
     ("# Estilo global", "3.3 Estilo General y Menú Lateral", """
 En este bloque se agregan las reglas de CSS que cambian la apariencia del tablero. Además del fondo y los paneles, se le dio estilo a dos elementos nuevos:
 
-- **Menú lateral:** se pinta de azul marino, con los textos en blanco y los filtros en blanco, para que se distinga del contenido del tablero.
-- **Pestañas:** ahora se ven como botones, y la pestaña seleccionada se marca en azul marino, para que quede claro en qué parte del tablero se encuentra el usuario.
+- **Menú lateral:** se pinta de azul marino, con los textos en blanco y los filtros en blanco, para que se distinga del contenido del tablero. Las etiquetas de los filtros van en mayúsculas pequeñas.
+- **Pestañas:** la pestaña seleccionada se muestra como una ficha blanca unida a la página, con una línea azul debajo, para que quede claro en qué parte del tablero se encuentra el usuario.
 
-También se le dio formato a los botones de descarga de la pestaña de detalle.
+Al inicio del bloque se cargan las fuentes desde Google Fonts. También se le dio formato a los botones de descarga de la pestaña de detalle, que ahora son blancos con borde azul.
 """),
     ("# Datos y modelo", "3.4 Carga de los Datos y Modelo de Pronóstico", """
 Esta parte no cambió respecto a la versión anterior. La función `cargar_datos` prepara la base (meses de inventario, valor del inventario y nombres en español), y la función `entrenar_y_pronosticar` entrena la red neuronal de la Etapa 5.1 (una capa de 64 neuronas, `alpha=0.001`, `learning_rate_init=0.001`, partición 70/30) para pronosticar el nivel de sobrestock de los siguientes 3 meses y definir la acción recomendada de cada producto-región.
@@ -56,10 +58,15 @@ Se mantienen las funciones que dan formato a las cifras del tablero, como `diner
     ("# Componentes visuales", "3.6 Componentes Visuales", """
 Se definen las piezas con las que se arma el tablero. Respecto a la versión anterior, se hicieron los siguientes cambios:
 
-- Todos los paneles comparten el mismo estilo (`PANEL`): fondo blanco, borde gris y sombra, para que resalten sobre el fondo.
-- Se agregó la función `nota`, un recuadro azul claro con explicaciones para el usuario de negocio (por ejemplo, cómo leer la pestaña de pronóstico).
-- Se agregó la función `estilo_fig`, que le da el mismo formato a todas las gráficas de Plotly: título, subtítulo, leyenda y colores de los ejes.
-- Se agregó la función `descargar`, que crea el botón para descargar cada tabla en CSV.
+- Todos los paneles comparten el mismo estilo (`PANEL`): fondo blanco, borde gris, esquinas poco redondeadas y una sombra ligera, para que resalten sobre el fondo.
+- Los títulos de sección (`encabezado_seccion`) ya no van dentro de un recuadro con número grande e ícono. Ahora tienen una línea pequeña con el número de sección, el título en Source Serif 4 y una línea divisoria, como en un reporte.
+- Se agregó la función `fila_tarjetas`, que acomoda una fila de tarjetas con **CSS subgrid**. Cada tarjeta se divide en renglones (título, cifra, monto, texto, etc.) y cada renglón toma la misma altura en todas las tarjetas. Así, las cifras y los montos quedan alineados entre tarjetas aunque un título ocupe dos líneas, que fue uno de los problemas que se observaron en la versión anterior.
+- Las funciones `kpi`, `cifra`, `muestra` y `titulo_tarjeta` arman los renglones de las tarjetas con el mismo formato: etiqueta en mayúsculas pequeñas, cifra grande con números del mismo ancho y un cuadro de color para identificar el nivel o la acción.
+- La función `nota` muestra explicaciones para el usuario de negocio como texto con una línea de color a la izquierda.
+- La función `estilo_fig` le da el mismo formato a todas las gráficas de Plotly, con el título y el subtítulo en el mismo estilo que las tarjetas.
+- La función `descargar` crea el botón para descargar cada tabla en CSV.
+
+NOTA: Cuando una tarjeta va junto a una gráfica, ambas se crean con la misma altura (por ejemplo, 440 px), para que queden alineadas.
 """),
     ("# Carga de datos y modelo", "3.7 Carga de los Datos", """
 Antes de dibujar el tablero, se revisa que exista la base de datos y se entrena el modelo. Después, se arman los textos con el rango de meses de cada nivel (por ejemplo, "hasta 5.4 meses"), que se utilizan en las explicaciones del menú lateral y de las tarjetas.
@@ -72,7 +79,7 @@ El menú contiene los mismos filtros de la versión anterior (Región, Categorí
 Con los filtros seleccionados se arma la máscara de registros, se separan los meses del periodo (`rango`) y el último mes (`cierre`), y se calcula la acción final de cada producto-región, incluyendo la región de destino cuando se recomienda transferir.
 """),
     ("# Encabezado", "3.9 Encabezado y Pestañas", """
-Se dibuja el encabezado del tablero, que ahora también indica qué vista se está consultando (por ejemplo, "Sureste · Calzado · Ene 2024 a Dic 2025"), para que el usuario sepa en todo momento qué filtros tiene aplicados.
+Se dibuja el encabezado del tablero. En lugar de la franja azul de la versión anterior, ahora es un encabezado tipo reporte: el nombre de Nexxus en una línea pequeña, el título en Source Serif 4 y debajo la vista que se está consultando (por ejemplo, "Sureste · Calzado · Ene 2024 a Dic 2025"), para que el usuario sepa en todo momento qué filtros tiene aplicados.
 
 Las pestañas se reordenaron siguiendo la retroalimentación de los evaluadores, quienes comentaron que si se empieza con lo predictivo, las personas no entienden el contexto. Por esto, el tablero ahora va **de lo general a lo particular**:
 
@@ -92,7 +99,7 @@ En la versión anterior, las ventas y el inventario en riesgo se mostraban en do
 Los títulos de los ejes indican qué mide cada uno, ya que también se comentó que no quedaba claro que la línea era un porcentaje. Debajo de la gráfica se agregó una nota que resume lo que se observa.
 """),
     ("# 02 · Salud del inventario", "3.12 Panorama General: Salud del Inventario", """
-Se crean cuatro tarjetas, una por nivel de sobrestock. A diferencia de la versión anterior, cada tarjeta explica qué significa el nivel y destaca el porcentaje del valor del inventario que representa. También muestra cuántos producto-región tiene, su valor y su cumplimiento de venta.
+Se crean cuatro tarjetas, una por nivel de sobrestock, con `fila_tarjetas` para que todos sus renglones queden alineados. A diferencia de la versión anterior, cada tarjeta explica qué significa el nivel y destaca el porcentaje del valor del inventario que representa. En los últimos renglones se muestra cuántos producto-región tiene, su valor y su cumplimiento de venta, con las cifras alineadas a la derecha.
 """),
     ("# 03 · Regiones", "3.13 Panorama General: Regiones", """
 Siguiendo el comentario de usar menos tablas y más visuales, la tabla de regiones se cambió por dos gráficas de barras:
@@ -106,14 +113,16 @@ De la misma forma, la sección de productos se resume en dos gráficas: las vent
     ("# Pestaña 2", "3.15 Pronóstico a 3 Meses: Hoy contra 3 Meses", """
 Esta es la sección nueva que se agregó a partir de la retroalimentación. Los evaluadores comentaron que el pronóstico a 3 meses tiene valor si se compara contra la situación de hoy: no es lo mismo un producto que hoy está en nivel Medio y en 3 meses pasará a Crítico, que uno que ya está en Crítico y se va a mantener igual.
 
-Por esto, la pestaña inicia con una nota que explica cómo leerla, y después se compara el nivel de **hoy** (último mes del rango de fechas) contra el nivel que pronostica la red neuronal para los **próximos 3 meses si no se hace nada**:
+Por esto, la pestaña compara el nivel de **hoy** (último mes del rango de fechas) contra el nivel que pronostica la red neuronal para los **próximos 3 meses si no se hace nada**:
 
 - **Tarjetas:** cuántos producto-región empeoran, se mantienen o mejoran, y cuántos pasan a nivel Crítico.
 - **Matriz de cambio:** las filas son el nivel de hoy y las columnas el nivel en 3 meses. Las celdas en rojo son los que empeoran, en gris los que se mantienen y en verde los que mejoran.
 - **Gráfica de barras:** cuántos producto-región hay en cada nivel hoy (gris) y en 3 meses (color).
 """),
     ("# 02 · Acciones recomendadas", "3.16 Pronóstico a 3 Meses: Acciones Recomendadas", """
-Se mantienen las cuatro tarjetas de acciones (reducir compras, transferir, reabastecer y mantener). El título de la sección ahora es "¿Qué hacer desde este mes?", para dejar claro que las acciones se toman hoy, para evitar llegar al nivel pronosticado en 3 meses.
+Se mantienen las cuatro tarjetas de acciones (reducir compras, transferir, reabastecer y mantener). En la versión anterior, los montos de inventario no quedaban a la misma altura entre tarjetas, porque el título "Reducir compras" ocupaba dos líneas. Ahora las tarjetas se arman con `fila_tarjetas`, y el nivel con el que se activa cada acción va en su propio renglón, por lo que el número de producto-región, el valor del inventario y el texto de qué hacer quedan alineados.
+
+El título de la sección ahora es "¿Qué hacer desde este mes?", para dejar claro que las acciones se toman hoy, para evitar llegar al nivel pronosticado en 3 meses.
 """),
     ("# 03 · Prioridades por región", "3.17 Pronóstico a 3 Meses: Dónde Actuar Primero", """
 Se muestra el inventario por liberar de cada región en una gráfica de barras apiladas, separando lo que corresponde a reducir compras y a transferir. Junto a la gráfica, se presentan las 8 transferencias principales; la lista completa se movió a la pestaña de detalle.
@@ -169,6 +178,7 @@ En la revisión del tablero con los evaluadores se recibieron varios comentarios
 - Se agregó una **explicación de cada nivel** de sobrestock.
 - En el pronóstico se compara el nivel de **hoy** contra el de **3 meses si no se hace nada**, para saber cuántos producto-región van a empeorar.
 - Las **tablas** se movieron a una pestaña de detalle, con botón para **descargarlas en CSV**.
+- Se cambiaron las **fuentes** (IBM Plex Sans y Source Serif 4) y el formato de los paneles, y se cuidó que las tarjetas y gráficas que van juntas queden **alineadas**.
 
 El modelo de pronóstico es el mismo de la versión anterior (red neuronal de la Etapa 5.1).
 
