@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Europe/Madrid")
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SALIDA = os.path.join(AQUI, "..", "data", "pronostico.json")
+GEOMETRIA = os.path.join(AQUI, "calles_geometria.json")  # generado por generar_mapa.py (OpenStreetMap)
 
 URL_ESTACIONES = "https://datos.madrid.es/egob/catalogo/212629-1-estaciones-control-aire.csv"
 URL_TIEMPO_REAL = "https://datos.madrid.es/egob/catalogo/212531-10515086-calidad-aire-tiempo-real.csv"
@@ -52,7 +53,8 @@ CONTAMINANTES = {
 FESTIVOS_FIJOS = {(1, 1), (1, 6), (5, 1), (5, 2), (5, 15), (8, 15), (10, 12), (11, 1), (11, 9),
                   (12, 6), (12, 8), (12, 25)}
 
-# Calles: polilíneas [lat, lon] aproximadas (trazado manual, orientativo)
+# Calles: polilíneas [lat, lon] aproximadas (trazado manual, solo de respaldo si falta
+# calles_geometria.json con la geometría real de OpenStreetMap)
 CALLES = [
     ("gran-via", "Gran Vía", "trafico", [[40.4181, -3.6980], [40.4195, -3.7012], [40.4205, -3.7050],
         [40.4207, -3.7078], [40.4214, -3.7100], [40.4225, -3.7115], [40.4233, -3.7122]]),
@@ -154,6 +156,64 @@ def punto_medio(coords):
                     coords[i][1] + f * (coords[i + 1][1] - coords[i][1])]
         acc += t
     return coords[len(coords) // 2]
+
+
+def longitud_km(coords):
+    return sum(haversine(coords[i], coords[i + 1]) for i in range(len(coords) - 1))
+
+
+def punto_representativo(lineas):
+    """Punto de la línea más larga más cercano al centroide (ponderado por longitud) de toda
+    la geometría de la calle: queda en la zona central de la calle aunque esté fragmentada."""
+    sx = sy = sw = 0.0
+    for l in lineas:
+        for a, b in zip(l, l[1:]):
+            w = haversine(a, b)
+            sx += w * (a[0] + b[0]) / 2
+            sy += w * (a[1] + b[1]) / 2
+            sw += w
+    larga = max(lineas, key=longitud_km)
+    if sw == 0:
+        return punto_medio(larga)
+    c = (sx / sw, sy / sw)
+    k = math.cos(math.radians(c[0]))
+    mejor, pm = 1e18, larga[0]
+    for a, b in zip(larga, larga[1:]):          # proyección sobre cada segmento (plano local)
+        dx, dy = (b[0] - a[0]), (b[1] - a[1]) * k
+        l2 = dx * dx + dy * dy
+        t = 0.0 if l2 == 0 else max(0.0, min(1.0, (((c[0] - a[0]) * dx) + ((c[1] - a[1]) * k * dy)) / l2))
+        p = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+        d = (p[0] - c[0]) ** 2 + ((p[1] - c[1]) * k) ** 2
+        if d < mejor:
+            mejor, pm = d, p
+    return pm
+
+
+def cargar_calles():
+    """Devuelve (calles, lineas_por_id, puntos): usa la geometría real de OpenStreetMap
+    (calles_geometria.json) y, si falta una calle o el fichero, el trazado manual de respaldo."""
+    real = {}
+    if os.path.exists(GEOMETRIA):
+        try:
+            with open(GEOMETRIA, encoding="utf-8") as fh:
+                real = json.load(fh)
+        except (OSError, ValueError) as e:
+            print("AVISO: no se pudo leer %s (%s); se usa el trazado manual." % (GEOMETRIA, e))
+    else:
+        print("AVISO: no existe calles_geometria.json; se usa el trazado manual.")
+    calles, lineas_id, puntos = [], {}, []
+    for cid, nombre, tipo, manual in CALLES:
+        lineas = [l for l in real.get(cid, {}).get("lineas", []) if len(l) > 1]
+        if lineas:
+            larga = max(lineas, key=longitud_km)
+            puntos.append(punto_representativo(lineas))
+        else:
+            print("AVISO: sin geometría real para %s; se usa el trazado manual." % cid)
+            lineas, larga = [manual], manual
+            puntos.append(punto_medio(manual))
+        calles.append((cid, nombre, tipo, larga))
+        lineas_id[cid] = lineas
+    return calles, lineas_id, puntos
 
 
 # ---------------------------------------------------------------- Fuentes
@@ -425,7 +485,7 @@ def main():
                 estaciones[c]["mide"].append(p)
 
     # CAMS en estaciones y puntos medios de calles
-    calles_pm = [punto_medio(c[3]) for c in CALLES]
+    calles_def, lineas_calles, calles_pm = cargar_calles()
     puntos = [[estaciones[c]["lat"], estaciones[c]["lon"]] for c in est_usadas] + calles_pm
     print("Descargando CAMS (%d puntos)..." % len(puntos))
     cams_est_all = pedir_cams(puntos[:len(est_usadas)], PAST_CAMS_EST, ndias)
@@ -490,7 +550,7 @@ def main():
     # ---- Calles: estaciones de referencia y factor
     calles_out = []
     sel_calles = []
-    for (cid, nombre, tipo, coords), pm in zip(CALLES, calles_pm):
+    for (cid, nombre, tipo, coords), pm in zip(calles_def, calles_pm):
         refs, fac = {}, {}
         for p in POLS:
             cand = [(haversine(pm, [estaciones[c]["lat"], estaciones[c]["lon"]]), c)
@@ -515,8 +575,8 @@ def main():
     # ---- Series de calle calibradas + regresión
     val_reg = {p: {"ae": 0.0, "se": 0.0, "n": 0} for p in POLS}
     inicio_val = inicio_eje - timedelta(days=HOLDOUT)
-    fuente_hora = [[False] * n for _ in CALLES]  # True si la hora proviene de CAMS (idéntica para todos los contaminantes)
-    for ci, (cid, nombre, tipo, coords) in enumerate(CALLES):
+    fuente_hora = [[False] * n for _ in calles_def]  # True si la hora proviene de CAMS (idéntica para todos los contaminantes)
+    for ci, (cid, nombre, tipo, coords) in enumerate(calles_def):
         refs, fac = sel_calles[ci]
         horas = {}
         cams_c = cams_cal_all[ci]
@@ -567,7 +627,7 @@ def main():
             if p == "no2":
                 fuente_hora[ci] = [vals[i] is not None for i in range(n)]
         calles_out.append({
-            "id": cid, "nombre": nombre, "tipo": tipo, "coords": coords,
+            "id": cid, "nombre": nombre, "tipo": tipo, "coords": coords, "lineas": lineas_calles[cid],
             "estaciones_ref": refs, "factor": {p: round(fac[p], 2) for p in POLS}, "horas": horas})
 
     # ---- Estaciones (salida)
@@ -588,7 +648,7 @@ def main():
     # ---- Días
     dias = []
     for k, f in enumerate(fechas):
-        cnt = sum(1 for h in range(24) if all(fuente_hora[ci][k * 24 + h] for ci in range(len(CALLES))))
+        cnt = sum(1 for h in range(24) if all(fuente_hora[ci][k * 24 + h] for ci in range(len(calles_def))))
         fuente = "cams" if cnt == 24 else ("estadistico" if cnt == 0 else "mixta")
         conf = "alta" if k == 1 else ("baja" if fuente == "estadistico" else "media")
         if k == 0:
@@ -626,7 +686,7 @@ def main():
     texto_crudo = ", ".join("%s MAE %s" % (CONTAMINANTES[p]["corto"], crudo[p]["mae"]) for p in POLS
                             if crudo[p]["n"])
     metodologia = [
-        "El pronóstico base procede del modelo europeo CAMS (Copernicus) vía Open-Meteo, muestreado en el punto medio de cada calle.",
+        "El pronóstico base procede del modelo europeo CAMS (Copernicus) vía Open-Meteo, muestreado en un punto representativo del centro de cada calle (geometría real de OpenStreetMap).",
         "Cada calle se calibra con las 2 estaciones de la red municipal más cercanas que miden ese contaminante (preferentemente de tráfico en vías de tráfico), ponderadas por la inversa de la distancia.",
         "Factor de calibración = media observada / media CAMS en las horas con dato válido, acotado entre 0,5 y 3,0 (1,0 si no hay solape).",
         "Cada valor horario Hnn de la red se asigna a la hora de inicio nn-1 (H01 = 00:00 a 01:00).",
@@ -648,6 +708,7 @@ def main():
         {"nombre": "Ayuntamiento de Madrid · Estaciones de control de la calidad del aire", "url": URL_ESTACIONES, "uso": "Ubicación y tipo de estaciones"},
         {"nombre": "Open-Meteo · Calidad del aire (Copernicus CAMS)", "url": "https://open-meteo.com/en/docs/air-quality-api", "uso": "Pronóstico base de contaminantes"},
         {"nombre": "Open-Meteo · Previsión meteorológica", "url": "https://open-meteo.com/en/docs", "uso": "Tiempo previsto y variables de la regresión"},
+        {"nombre": "OpenStreetMap (© colaboradores de OpenStreetMap, ODbL)", "url": "https://www.openstreetmap.org/copyright", "uso": "Geometría de calles y mapa base"},
     ]
 
     salida = {"generado": ahora.replace(microsecond=0).isoformat(), "zona_horaria": "Europe/Madrid",
