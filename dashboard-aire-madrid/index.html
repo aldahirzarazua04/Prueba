@@ -10,14 +10,19 @@
   --bg: #eef1f4;
   --panel: #ffffff;
   --sunk: #f3f5f8;
-  --map: #e3e8ee;
+  --map: #e8ebe6;
   --fg: #16202b;
   --muted: #5b6876;
   --line: #d4dbe3;
   --accent: #1f4e8c;
   --accent-soft: #dce6f4;
   --water: #9cc3e6;
-  --park: #c9e2c4;
+  --park: #cfe5c8;
+  --water-txt: #2b6cb0;
+  --road-1: #ffffff;
+  --road-2: #f7f9fb;
+  --road-case: #c5cdd6;
+  --rail: #b3bcc6;
   --obs: #d9480f;
   /* Colores oficiales del Índice de Calidad del Aire (MITECO) */
   --ica-1: #50f0e6;
@@ -32,14 +37,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f151c; --panel: #17202a; --sunk: #121a22; --map: #111a23; --fg: #e6ebf1; --muted: #93a1b0;
-    --line: #2a3644; --accent: #7fb0f0; --accent-soft: #1d2f47; --water: #23476b; --park: #1f3a26; --obs: #ff8a4c;
+    --bg: #0f151c; --panel: #17202a; --sunk: #121a22; --map: #141c24; --fg: #e6ebf1; --muted: #93a1b0;
+    --line: #2a3644; --accent: #7fb0f0; --accent-soft: #1d2f47; --water: #23476b; --park: #1b3322; --water-txt: #7fb6ea; --road-1: #3a4756; --road-2: #2b3644; --road-case: #0b1016; --rail: #44505e; --obs: #ff8a4c;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f151c; --panel: #17202a; --sunk: #121a22; --map: #111a23; --fg: #e6ebf1; --muted: #93a1b0;
-  --line: #2a3644; --accent: #7fb0f0; --accent-soft: #1d2f47; --water: #23476b; --park: #1f3a26; --obs: #ff8a4c;
+  --bg: #0f151c; --panel: #17202a; --sunk: #121a22; --map: #141c24; --fg: #e6ebf1; --muted: #93a1b0;
+  --line: #2a3644; --accent: #7fb0f0; --accent-soft: #1d2f47; --water: #23476b; --park: #1b3322; --water-txt: #7fb6ea; --road-1: #3a4756; --road-2: #2b3644; --road-case: #0b1016; --rail: #44505e; --obs: #ff8a4c;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -98,13 +103,39 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; align-content: start; min-width: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 
-.mapbox { background: var(--map); border-radius: 8px; overflow: hidden; position: relative; }
-.mapbox svg { display: block; width: 100%; height: auto; }
-.street { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.street-hit { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; stroke-linecap: round; }
-.street-label { font-family: var(--font-body); font-size: 10.5px; font-weight: 600; fill: var(--fg); paint-order: stroke; stroke: var(--map); stroke-width: 3px; pointer-events: none; }
-.ref-label { font-family: var(--font-body); font-size: 10px; fill: var(--muted); font-style: italic; pointer-events: none; }
-.station { cursor: pointer; }
+.mapbox { background: var(--map); border-radius: 8px; overflow: hidden; position: relative; height: 560px; }
+@media (max-width: 600px) { .mapbox { height: 420px; } }
+/* Núcleo de estilos de Leaflet (mapa vectorial, sin teselas) */
+.leaflet-pane, .leaflet-pane > svg, .leaflet-pane > canvas, .leaflet-zoom-box, .leaflet-layer { position: absolute; left: 0; top: 0; }
+.leaflet-container { overflow: hidden; background: var(--map); font-family: var(--font-body); outline-offset: 1px; -webkit-tap-highlight-color: transparent; touch-action: none; }
+.leaflet-container .leaflet-overlay-pane svg { max-width: none !important; max-height: none !important; }
+.leaflet-pane { z-index: 400; }
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg { z-index: 200; }
+.leaflet-tooltip-pane { z-index: 650; }
+.leaflet-control { position: relative; z-index: 800; pointer-events: auto; float: left; clear: both; }
+.leaflet-top, .leaflet-bottom { position: absolute; z-index: 1000; pointer-events: none; }
+.leaflet-top { top: 0; } .leaflet-right { right: 0; } .leaflet-bottom { bottom: 0; } .leaflet-left { left: 0; }
+.leaflet-top .leaflet-control { margin-top: 10px; } .leaflet-bottom .leaflet-control { margin-bottom: 0; }
+.leaflet-left .leaflet-control { margin-left: 10px; } .leaflet-right .leaflet-control { float: right; margin-right: 0; }
+.leaflet-interactive { cursor: pointer; }
+.leaflet-grab { cursor: grab; } .leaflet-dragging .leaflet-grab, .leaflet-dragging .leaflet-interactive { cursor: grabbing; }
+.leaflet-zoom-animated { transform-origin: 0 0; }
+.leaflet-zoom-anim .leaflet-zoom-animated { transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1); }
+.leaflet-zoom-anim .leaflet-zoom-hide { visibility: hidden; }
+.leaflet-control-zoom { display: grid; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.leaflet-control-zoom a { display: grid; place-items: center; width: 32px; height: 32px; font: 600 18px/1 var(--font-body); color: var(--fg); text-decoration: none; }
+.leaflet-control-zoom a + a { border-top: 1px solid var(--line); }
+.leaflet-control-zoom a:hover { background: var(--accent-soft); }
+.leaflet-control-zoom a.leaflet-disabled { color: var(--muted); cursor: default; }
+.leaflet-control-attribution { background: var(--panel); opacity: 0.85; color: var(--muted); font-size: 10px; padding: 1px 6px; border-top-left-radius: 6px; }
+.leaflet-control-attribution a { color: var(--accent); }
+.leaflet-tooltip { position: absolute; padding: 4px 8px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; white-space: nowrap; pointer-events: none; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.leaflet-tooltip.lbl-street { background: transparent; border: 0; box-shadow: none; padding: 0; font-weight: 700; font-size: 11px; text-shadow: 0 0 3px var(--map), 0 0 3px var(--map), 0 0 2px var(--map); }
+.leaflet-tooltip.lbl-ref { background: transparent; border: 0; box-shadow: none; padding: 0; font-size: 11px; font-style: italic; color: var(--muted); text-shadow: 0 0 3px var(--map), 0 0 2px var(--map); }
+.leaflet-tooltip.lbl-ref.agua { color: var(--water-txt); }
+.leaflet-tooltip.lbl-ref.lugar { font-style: normal; font-weight: 600; }
+.hide-labels .lbl-street, .hide-refs .lbl-ref { display: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.75rem; color: var(--muted); align-items: center; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -190,9 +221,9 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
     <section class="panel">
       <div class="panel-head">
         <h2 id="mapTitle">Mapa de calles</h2>
-        <span class="hint">Toca una calle o una estación</span>
+        <span class="hint">Arrastra y haz zoom · toca una calle o una estación</span>
       </div>
-      <div class="mapbox"><svg id="map" viewBox="0 0 640 560" role="img" aria-label="Mapa de Madrid con calles coloreadas por nivel previsto"></svg></div>
+      <div class="mapbox" id="map" role="region" aria-label="Mapa de Madrid con calles coloreadas por nivel previsto"></div>
       <div class="legend" id="legend"></div>
     </section>
     <section class="panel">
@@ -269,6 +300,7 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
   <footer id="footer"></footer>
 </template>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 (function () {
   const NS = "http://www.w3.org/2000/svg";
@@ -312,9 +344,10 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
   function streetLabel(n) { return n.replace("Paseo de la ", "").replace("Paseo del ", "P. ").replace("Paseo de ", "P. ").replace("Calle de la ", "").replace("Calle del ", "").replace("Calle de ", "").replace("Avenida de ", "Av. "); }
 
   // ---------- carga
-  fetch("data/pronostico.json", { cache: "no-store" })
-    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(init)
+  const getJSON = (u) => fetch(u, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(u + ": HTTP " + r.status); return r.json(); });
+  let BASE = null;
+  Promise.all([getJSON("data/pronostico.json"), getJSON("data/mapa_base.json").catch(() => null)])
+    .then(([data, base]) => { BASE = base; init(data); })
     .catch((e) => {
       $("loading").outerHTML = `<div class="error"><h2>No se pudo cargar el pronóstico</h2><p class="sub">Falta el archivo <code>data/pronostico.json</code> o no es válido (${esc(e.message)}). Genera los datos con <code>python3 pipeline/actualizar_datos.py</code>.</p></div>`;
     });
@@ -336,8 +369,8 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
     if (state.day >= D.dias.length) state.day = 0;
 
     buildControls(); buildMapBase(); buildStatic(); render();
-    try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { buildMapBase(); render(); }); } catch (e) {}
-    new MutationObserver(() => { buildMapBase(); render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { styleBase(); render(); }); } catch (e) {}
+    new MutationObserver(() => { styleBase(); render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
 
   function save() { try { localStorage.setItem("aire-mad-v2", JSON.stringify({ gen: D.generado, st: state })); } catch (e) {} }
@@ -372,53 +405,116 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
       + `<span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--panel)" stroke="var(--fg)" stroke-width="2"/></svg>Estación de medición</span>`;
   }
 
-  // ---------- mapa (proyección equirectangular)
-  let proj, mapEls = {};
+  // ---------- mapa real (Leaflet, vectorial; geometría © colaboradores de OpenStreetMap)
+  let LMAP = null, baseLayers = [], streetLayers = {}, selCase = null, selLine = null, stationLayers = {}, lastSel = null;
+  const linesOf = (c) => (c.lineas && c.lineas.length ? c.lineas : [c.coords]);
+  const BASE_SPEC = [
+    { key: "parques", kind: "poly", fill: "--park" },
+    { key: "agua", kind: "poly", fill: "--water" },
+    { key: "rio", kind: "line", color: "--water", weight: 5 },
+    { key: "ferrocarril", kind: "line", color: "--rail", weight: 1.2, dash: "4 3" },
+    { key: "locales", kind: "line", color: "--road-2", weight: 1.3 },
+    { key: "secundarias", kind: "line", color: "--road-case", weight: 3.4 },
+    { key: "principales", kind: "line", color: "--road-case", weight: 4.8 },
+    { key: "autovias", kind: "line", color: "--road-case", weight: 6 },
+    { key: "secundarias", kind: "line", color: "--road-1", weight: 2.2 },
+    { key: "principales", kind: "line", color: "--road-1", weight: 3.4 },
+    { key: "autovias", kind: "line", color: "--road-1", weight: 4.4 }
+  ];
+
   function buildMapBase() {
-    const svg = $("map"); svg.innerHTML = ""; mapEls = { streets: {}, stations: {} };
-    const pts = [];
-    // Encuadre: solo las calles, con un margen; las estaciones lejanas quedan fuera del mapa
-    D.calles.forEach((c) => c.coords.forEach((p) => pts.push(p)));
-    let la0 = Math.min(...pts.map((p) => p[0])), la1 = Math.max(...pts.map((p) => p[0]));
-    let lo0 = Math.min(...pts.map((p) => p[1])), lo1 = Math.max(...pts.map((p) => p[1]));
-    const mla = (la1 - la0) * 0.06, mlo = (lo1 - lo0) * 0.06;
-    la0 -= mla; la1 += mla; lo0 -= mlo; lo1 += mlo;
-    const inView = (s) => s.lat >= la0 && s.lat <= la1 && s.lon >= lo0 && s.lon <= lo1;
-    const k = Math.cos(((la0 + la1) / 2) * Math.PI / 180);
-    const W = 640, H = 560, pad = 22;
-    const sx = (W - 2 * pad) / ((lo1 - lo0) * k), sy = (H - 2 * pad) / (la1 - la0), s = Math.min(sx, sy);
-    const ox = (W - (lo1 - lo0) * k * s) / 2, oy = (H - (la1 - la0) * s) / 2;
-    proj = (lat, lon) => [ox + (lon - lo0) * k * s, oy + (la1 - lat) * s];
-    const line = (arr) => arr.map((p, i) => (i ? "L" : "M") + proj(p[0], p[1]).map((v) => v.toFixed(1)).join(",")).join(" ");
+    if (typeof L === "undefined") { $("map").innerHTML = '<p class="loading">No se pudo cargar la librería del mapa.</p>'; return; }
+    const bounds = L.latLngBounds(D.calles.flatMap((c) => linesOf(c).flat()));
+    LMAP = L.map("map", { zoomSnap: 0.25, minZoom: 11, maxZoom: 17 });
+    LMAP.attributionControl.setPrefix(false);
+    LMAP.attributionControl.addAttribution('Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>');
+    const bb = BASE && BASE.bbox;
+    if (bb) LMAP.setMaxBounds(L.latLngBounds([bb[0] - 0.03, bb[1] - 0.04], [bb[2] + 0.03, bb[3] + 0.04]));
+    LMAP.fitBounds(bounds.pad(0.02));
+    [["base", 300], ["sel", 410], ["streets", 420], ["stations", 460]].forEach(([n, z]) => { LMAP.createPane(n).style.zIndex = z; });
 
-    // Referencias: río Manzanares y parque del Retiro (aproximados)
-    const rio = [[40.4637, -3.7247], [40.4470, -3.7300], [40.4335, -3.7330], [40.4200, -3.7255], [40.4150, -3.7228], [40.4060, -3.7200], [40.4010, -3.7170], [40.3940, -3.7070], [40.3905, -3.6990], [40.3880, -3.6930], [40.3790, -3.6890]];
-    el("path", { d: line(rio), fill: "none", stroke: css("--water"), "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
-    const ret = [[40.4205, -3.6880], [40.4200, -3.6800], [40.4150, -3.6765], [40.4090, -3.6790], [40.4085, -3.6880], [40.4140, -3.6905]];
-    el("path", { d: line(ret) + " Z", fill: css("--park"), stroke: "none" }, svg);
-    const pr = proj(40.4085, -3.733), pe = proj(40.4145, -3.6835);
-    el("text", { x: pr[0] + 8, y: pr[1], class: "ref-label" }, svg).textContent = "Manzanares";
-    el("text", { x: pe[0], y: pe[1] + 3, class: "ref-label", "text-anchor": "middle" }, svg).textContent = "Retiro";
+    // Mapa base: canvas, sin interacción
+    const canvas = L.canvas({ pane: "base", padding: 0.4 });
+    if (BASE && BASE.capas) {
+      BASE_SPEC.forEach((sp) => {
+        const data = BASE.capas[sp.key];
+        if (!data || !data.length) return;
+        const layer = sp.kind === "poly"
+          ? L.polygon(data.map((ring) => [ring]), { renderer: canvas, interactive: false, stroke: false, fillOpacity: 1 })
+          : L.polyline(data, { renderer: canvas, interactive: false, lineCap: "round", lineJoin: "round", dashArray: sp.dash });
+        baseLayers.push({ sp, layer: layer.addTo(LMAP) });
+      });
+      (BASE.etiquetas || []).forEach((e) => {
+        L.tooltip({ permanent: true, direction: "center", className: "lbl-ref " + (e.tipo || ""), interactive: false })
+          .setLatLng([e.lat, e.lon]).setContent(esc(e.texto)).addTo(LMAP);
+      });
+    }
 
-    const gStreets = el("g", {}, svg), gSel = el("g", {}, svg), gSt = el("g", {}, svg), gLab = el("g", {}, svg);
-    mapEls.sel = gSel;
+    // Calles con pronóstico
+    selCase = L.polyline([], { pane: "sel", weight: 13, lineCap: "round", lineJoin: "round", interactive: false }).addTo(LMAP);
     D.calles.forEach((c) => {
-      const d = line(c.coords);
-      const vis = el("path", { d, class: "street", "stroke-width": c.id === "m-30" ? 5 : 6 }, gStreets);
-      const hit = el("path", { d, class: "street-hit" }, gStreets);
-      const t = el("title", {}, hit);
-      hit.addEventListener("click", () => { state.street = c.id; render(); });
-      const mid = c.coords[Math.floor(c.coords.length / 2)], mp = proj(mid[0], mid[1]);
-      const lab = el("text", { x: mp[0] + 6, y: mp[1] - 6, class: "street-label" }, gLab); lab.textContent = streetLabel(c.nombre);
-      mapEls.streets[c.id] = { vis, t, d, lab };
+      const ls = linesOf(c);
+      const line = L.polyline(ls, { pane: "streets", weight: 5, opacity: 0.95, lineCap: "round", lineJoin: "round", interactive: false }).addTo(LMAP);
+      const hit = L.polyline(ls, { pane: "streets", weight: 18, opacity: 0, lineCap: "round" }).addTo(LMAP);
+      hit.bindTooltip("", { sticky: true });
+      hit.on("click", () => { state.street = c.id; render(); });
+      const longest = ls.reduce((a, b) => (b.length > a.length ? b : a));
+      const mid = longest[Math.floor(longest.length / 2)];
+      const lab = L.tooltip({ permanent: true, direction: "right", offset: [6, 0], className: "lbl-street", interactive: false })
+        .setLatLng(mid).setContent(esc(streetLabel(c.nombre))).addTo(LMAP);
+      streetLayers[c.id] = { line, hit, lab, bounds: L.latLngBounds(ls.flat()) };
     });
-    D.estaciones.filter(inView).forEach((s) => {
-      const p = proj(s.lat, s.lon);
-      const g = el("g", { class: "station" }, gSt);
-      const c = el("circle", { cx: p[0], cy: p[1], r: 5, stroke: css("--fg"), "stroke-width": 1.6 }, g);
-      const t = el("title", {}, g);
-      g.addEventListener("click", () => { state.station = s.codigo; render(); $("stTitle").scrollIntoView({ behavior: "smooth", block: "start" }); });
-      mapEls.stations[s.codigo] = { c, t };
+    selLine = L.polyline([], { pane: "streets", weight: 8, lineCap: "round", lineJoin: "round", interactive: false }).addTo(LMAP);
+
+    // Estaciones de medición
+    D.estaciones.forEach((s) => {
+      const m = L.circleMarker([s.lat, s.lon], { pane: "stations", radius: 5, weight: 1.5, fillOpacity: 1 }).addTo(LMAP);
+      m.bindTooltip("", { direction: "top", offset: [0, -6] });
+      m.on("click", () => { state.station = s.codigo; render(); $("stTitle").scrollIntoView({ behavior: "smooth", block: "start" }); });
+      stationLayers[s.codigo] = m;
+    });
+
+    const labelsByZoom = () => {
+      const z = LMAP.getZoom(), el = LMAP.getContainer();
+      el.classList.toggle("hide-labels", z < 12.75);
+      el.classList.toggle("hide-refs", z < 12);
+    };
+    LMAP.on("zoomend", labelsByZoom); labelsByZoom();
+    styleBase();
+  }
+
+  function styleBase() {
+    if (!LMAP) return;
+    baseLayers.forEach(({ sp, layer }) => {
+      if (sp.kind === "poly") layer.setStyle({ fillColor: css(sp.fill) });
+      else layer.setStyle({ color: css(sp.color), weight: sp.weight });
+    });
+  }
+
+  function updateMap(rows, sel, pol) {
+    if (!LMAP) return;
+    const P = POLS[pol];
+    rows.forEach((r) => {
+      const m = streetLayers[r.c.id];
+      m.line.setStyle({ color: catColor(r.cat) });
+      m.hit.setTooltipContent(`<b>${esc(r.c.nombre)}</b><br>${fmt(r.v)} ${P.unidad} ${P.corto} · ${CATS[r.cat]}`);
+    });
+    const ls = linesOf(sel.c);
+    selCase.setLatLngs(ls).setStyle({ color: css("--fg") });
+    selLine.setLatLngs(ls).setStyle({ color: catColor(sel.cat) });
+    if (lastSel !== sel.c.id) {
+      const b = streetLayers[sel.c.id].bounds;
+      if (lastSel !== null && !LMAP.getBounds().contains(b)) LMAP.flyToBounds(b.pad(0.25), { maxZoom: 15, duration: 0.6 });
+      lastSel = sel.c.id;
+    }
+    const refCodes = new Set(((sel.c.estaciones_ref || {})[pol] || []).map((e) => e.codigo));
+    D.estaciones.forEach((s) => {
+      const m = stationLayers[s.codigo], o = s.obs && s.obs[pol];
+      const last = o ? [...o].reverse().find((v) => v != null) : null;
+      const isRef = refCodes.has(s.codigo);
+      m.setStyle({ fillColor: last != null ? catColor(catIdx(pol, last)) : css("--panel"), color: css("--fg"), weight: isRef ? 2.6 : 1.4 });
+      m.setRadius(isRef ? 8 : 5);
+      m.setTooltipContent(`<b>${esc(s.nombre)}</b> · ${esc(s.tipo)}<br>${last != null ? "Última medición: " + fmt(last) + " " + P.unidad + " " + P.corto : "Sin dato de " + P.corto + " hoy"}${isRef ? "<br>Referencia de " + esc(sel.c.nombre) : ""}`);
     });
   }
 
@@ -476,26 +572,7 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
 
     // Mapa
     $("mapTitle").textContent = `Mapa · ${P.corto} · ${dayName(di)} (${when})`;
-    rows.forEach((r) => {
-      const m = mapEls.streets[r.c.id];
-      m.vis.setAttribute("stroke", catColor(r.cat));
-      m.t.textContent = `${r.c.nombre}: ${fmt(r.v)} ${P.unidad} (${CATS[r.cat]})`;
-      m.lab.setAttribute("font-weight", r.c.id === sel.c.id ? 800 : 600);
-    });
-    mapEls.sel.innerHTML = "";
-    const sm = mapEls.streets[sel.c.id];
-    el("path", { d: sm.d, class: "street", stroke: css("--fg"), "stroke-width": 13 }, mapEls.sel);
-    el("path", { d: sm.d, class: "street", stroke: catColor(sel.cat), "stroke-width": 8, "pointer-events": "none" }, mapEls.sel);
-    const refCodes = new Set(((sel.c.estaciones_ref || {})[pol] || []).map((e) => e.codigo));
-    D.estaciones.forEach((s) => {
-      const m = mapEls.stations[s.codigo], o = s.obs && s.obs[pol];
-      if (!m) return;
-      const last = o ? [...o].reverse().find((v) => v != null) : null;
-      m.c.setAttribute("fill", last != null ? catColor(catIdx(pol, last)) : css("--panel"));
-      m.c.setAttribute("r", refCodes.has(s.codigo) ? 7.5 : 5);
-      m.c.setAttribute("stroke-width", refCodes.has(s.codigo) ? 2.6 : 1.4);
-      m.t.textContent = `${s.nombre} (${s.tipo}) · ${last != null ? "última medición " + fmt(last) + " " + P.unidad + " " + P.corto : "no mide " + P.corto + " o sin dato hoy"}${refCodes.has(s.codigo) ? " · referencia de " + sel.c.nombre : ""}`;
-    });
+    updateMap(rows, sel, pol);
 
     // Ranking
     const max = Math.max(P.tramos[2], ...rows.map((r) => r.v)) * 1.05;
