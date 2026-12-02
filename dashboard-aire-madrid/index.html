@@ -1,0 +1,509 @@
+<title>Aire Madrid Pronóstico</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: barra de controles arriba, resumen en 3 cifras, mapa esquemático + ranking, y dos gráficas de la calle elegida. */
+:root {
+  --bg: #eef1f4;
+  --panel: #ffffff;
+  --map: #e3e8ee;
+  --fg: #16202b;
+  --muted: #5b6876;
+  --line: #d4dbe3;
+  --accent: #1f4e8c;
+  --accent-soft: #dce6f4;
+  --street-base: #c3ccd6;
+  /* Colores oficiales del Índice de Calidad del Aire (MITECO) */
+  --ica-1: #50f0e6;
+  --ica-2: #50ccaa;
+  --ica-3: #f0e641;
+  --ica-4: #ff5050;
+  --ica-5: #960032;
+  --ica-6: #7d2181;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --panel: #17202a; --map: #111a23; --fg: #e6ebf1; --muted: #93a1b0;
+    --line: #2a3644; --accent: #7fb0f0; --accent-soft: #1d2f47; --street-base: #33404e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --panel: #17202a; --map: #111a23; --fg: #e6ebf1; --muted: #93a1b0;
+  --line: #2a3644; --accent: #7fb0f0; --accent-soft: #1d2f47; --street-base: #33404e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1rem; font-weight: 700; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; padding: 4px 10px;
+  border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.seg button { font: inherit; border: 0; background: transparent; color: var(--fg); padding: 6px 10px; border-radius: 7px; cursor: pointer; line-height: 1.2; }
+.seg button:hover { background: var(--accent-soft); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 600; }
+.seg button small { display: block; font-size: 0.7rem; opacity: 0.75; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+.kpi .val { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; }
+.kpi .val .unit { font-size: 0.8rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,0.15); flex: none; }
+
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; }
+.grid2b { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; }
+.grid2c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 16px; }
+@media (max-width: 860px) { .grid2, .grid2b, .grid2c { grid-template-columns: minmax(0, 1fr); } }
+.heatwrap { overflow-x: auto; }
+.heatwrap svg { display: block; width: 100%; min-width: 520px; height: auto; }
+.heat-row { cursor: pointer; }
+.heat-name { font-family: var(--font-body); font-size: 11px; fill: var(--fg); }
+.pol-rows { display: grid; gap: 8px; }
+.pol-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--bg); }
+.pol-row b { font-family: var(--font-display); }
+.overall { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); }
+.overall .sw { width: 40px; height: 40px; border-radius: 8px; flex: none; border: 1px solid rgba(0,0,0,0.12); }
+.advice { margin: 0; color: var(--fg); }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fact { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--bg); }
+.fact strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.95rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 0.78rem; }
+
+.mapbox { background: var(--map); border-radius: 8px; overflow: hidden; }
+.mapbox svg { display: block; width: 100%; height: auto; }
+.street { fill: none; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; transition: stroke-width .15s; }
+.street-hit { fill: none; stroke: transparent; stroke-width: 22; cursor: pointer; }
+.street-label { font-family: var(--font-body); font-size: 11px; font-weight: 600; fill: var(--fg); paint-order: stroke; stroke: var(--map); stroke-width: 3px; pointer-events: none; }
+.place { font-family: var(--font-body); font-size: 10px; fill: var(--muted); pointer-events: none; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.75rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rank button { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 8px;
+  padding: 6px 8px; cursor: pointer; display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 3.2rem; gap: 10px; align-items: center; text-align: left; }
+.rank button:hover { background: var(--accent-soft); }
+.rank button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.rank .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.rank .bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.rank .bar i { display: block; height: 100%; border-radius: 5px; }
+.rank .v { text-align: right; }
+
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis text { font-family: var(--font-mono); font-size: 10px; fill: var(--muted); }
+.axis line, .gridl { stroke: var(--line); stroke-width: 1; }
+.thr { stroke-dasharray: 4 4; stroke-width: 1; }
+.thr-label { font-family: var(--font-body); font-size: 10px; font-weight: 600; }
+footer { color: var(--muted); font-size: 0.75rem; max-width: 75ch; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Calidad del aire · pronóstico por calle</div>
+      <h1>Aire Madrid</h1>
+      <p class="sub">Semana del lunes 7 al domingo 13 de diciembre de 2026</p>
+    </div>
+    <span class="badge">Boceto con datos de ejemplo</span>
+  </header>
+
+  <div class="controls">
+    <div class="seg" id="days" role="group" aria-label="Día"></div>
+    <div class="seg" id="pols" role="group" aria-label="Contaminante"></div>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid2">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Mapa de calles</h2>
+        <span class="hint">Esquema, no a escala · toca una calle</span>
+      </div>
+      <div class="mapbox"><svg id="map" viewBox="0 0 600 430" role="img" aria-label="Mapa esquemático de calles de Madrid coloreadas por nivel previsto"></svg></div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Ranking de calles</h2>
+        <span class="hint" id="rankHint"></span>
+      </div>
+      <ul class="rank" id="rank"></ul>
+    </section>
+  </div>
+
+  <div class="grid2c">
+    <section class="panel" id="detail"></section>
+    <section class="panel chart">
+      <div class="panel-head">
+        <h2 id="hourTitle">Hora a hora</h2>
+        <span class="hint">Previsión horaria del día elegido</span>
+      </div>
+      <svg id="hourly" viewBox="0 0 620 260"></svg>
+    </section>
+  </div>
+
+  <div class="grid2b">
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="heatTitle">Calles por hora</h2>
+        <span class="hint">Cada celda es una hora · toca una fila</span>
+      </div>
+      <div class="heatwrap"><svg id="heat" viewBox="0 0 640 300"></svg></div>
+    </section>
+    <section class="panel chart">
+      <div class="panel-head">
+        <h2 id="weekTitle">Toda la semana</h2>
+        <span class="hint">Peor hora de cada día</span>
+      </div>
+      <svg id="weekly" viewBox="0 0 420 260"></svg>
+    </section>
+  </div>
+
+  <footer>
+    Boceto: los valores son simulados para mostrar cómo se vería el dashboard. Las categorías y colores siguen el
+    Índice de Calidad del Aire (ICA) del Ministerio para la Transición Ecológica. En la versión real, los datos vendrían
+    de las estaciones del Ayuntamiento de Madrid y de un modelo de pronóstico.
+  </footer>
+</div>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  const DAYS = [
+    { d: "Lun", n: 7,  f: 1.18, w: "Anticiclón, sin viento" },
+    { d: "Mar", n: 8,  f: 1.08, w: "Viento flojo" },
+    { d: "Mié", n: 9,  f: 0.92, w: "Nubes" },
+    { d: "Jue", n: 10, f: 0.74, w: "Lluvia y viento" },
+    { d: "Vie", n: 11, f: 0.98, w: "Despejado" },
+    { d: "Sáb", n: 12, f: 0.70, w: "Menos tráfico" },
+    { d: "Dom", n: 13, f: 0.56, w: "Menos tráfico" }
+  ];
+
+  // Tramos ICA (valores horarios, µg/m³)
+  const POLS = {
+    no2:  { label: "NO₂",   full: "Dióxido de nitrógeno", cuts: [40, 90, 120, 230, 340] },
+    pm25: { label: "PM2.5", full: "Partículas finas",     cuts: [10, 20, 25, 50, 75] },
+    o3:   { label: "O₃",    full: "Ozono",                cuts: [50, 100, 130, 240, 380] }
+  };
+  const CATS = ["Buena", "Razonablemente buena", "Regular", "Desfavorable", "Muy desfavorable", "Extremadamente desfavorable"];
+
+  // Calles: tráfico relativo y trazo esquemático
+  const STREETS = [
+    { id: "m30",  name: "M-30 (Calle 30)",       t: 118, path: "M60,60 C200,10 460,10 560,70 C600,170 590,300 540,380 C420,425 180,425 70,370 C25,290 25,150 60,60", lx: 470, ly: 40 },
+    { id: "cast", name: "Paseo de la Castellana", t: 100, path: "M385,30 L382,140 L378,250", lx: 392, ly: 100 },
+    { id: "gv",   name: "Gran Vía",               t: 92,  path: "M225,205 L265,212 L300,215 L345,222", lx: 248, ly: 200 },
+    { id: "alc",  name: "Calle de Alcalá",        t: 76,  path: "M300,240 L345,222 L378,250 L450,232 L555,205", lx: 470, ly: 222 },
+    { id: "prin", name: "Calle de la Princesa",   t: 80,  path: "M225,205 L190,150 L150,95", lx: 115, ly: 140 },
+    { id: "bm",   name: "Bravo Murillo",          t: 72,  path: "M318,190 L325,110 L330,30", lx: 270, ly: 70 },
+    { id: "ser",  name: "Calle de Serrano",       t: 58,  path: "M418,236 L425,150 L430,70", lx: 436, ly: 150 },
+    { id: "pra",  name: "Paseo del Prado",        t: 66,  path: "M378,250 L380,300 L382,345", lx: 390, ly: 300 },
+    { id: "ato",  name: "Calle de Atocha",        t: 62,  path: "M300,240 L335,290 L382,345", lx: 290, ly: 300 },
+    { id: "may",  name: "Calle Mayor",            t: 44,  path: "M300,240 L255,246 L210,252", lx: 205, ly: 270 }
+  ];
+  const PLACES = [
+    { t: "Pza. España", x: 200, y: 222 }, { t: "Sol", x: 293, y: 258 }, { t: "Cibeles", x: 352, y: 268 },
+    { t: "Atocha", x: 360, y: 365 }, { t: "Moncloa", x: 125, y: 90 }, { t: "Pza. Castilla", x: 395, y: 26 }
+  ];
+
+  // Generador estable para que el boceto siempre muestre lo mismo
+  function rnd(seed) { const x = Math.sin(seed * 9301 + 49297) * 233280; return x - Math.floor(x); }
+  const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100000, 7);
+
+  function traffic(h, weekend) {
+    const am = Math.exp(-((h - 8.5) ** 2) / 3.5), pm = Math.exp(-((h - 19.5) ** 2) / 5);
+    return weekend ? 0.45 + 0.35 * Math.exp(-((h - 13) ** 2) / 12) + 0.25 * pm : 0.4 + 0.7 * am + 0.6 * pm;
+  }
+  function value(pol, s, di, h) {
+    const day = DAYS[di], weekend = di >= 5, n = rnd(hash(s.id) + di * 31 + h) - 0.5;
+    const tr = traffic(h, weekend);
+    if (pol === "no2") return Math.max(4, s.t * day.f * tr * 1.05 + n * 10);
+    if (pol === "pm25") return Math.max(2, (s.t * 0.17 + 4) * day.f * (0.7 + 0.35 * tr) + n * 3);
+    // Ozono: sube por la tarde con sol y es más alto lejos del tráfico intenso
+    const sun = Math.max(0, Math.sin(((h - 7) / 12) * Math.PI));
+    const wx = di === 3 ? 0.65 : 1;
+    return Math.max(5, (25 + 75 * sun) * (1.35 - s.t / 220) * wx * (weekend ? 1.12 : 1) + n * 8);
+  }
+  const hours = (pol, s, di) => Array.from({ length: 24 }, (_, h) => value(pol, s, di, h));
+  const peak = (arr) => arr.reduce((m, v, i) => (v > m.v ? { v, i } : m), { v: -1, i: 0 });
+  const catIdx = (pol, v) => { const c = POLS[pol].cuts; let i = 0; while (i < c.length && v >= c[i]) i++; return i; };
+  const catColor = (i) => css("--ica-" + (i + 1));
+
+  const state = { day: 0, pol: "no2", street: "gv" };
+  try { const s = JSON.parse(localStorage.getItem("aire-mad") || "{}"); Object.assign(state, s); } catch (e) {}
+  const save = () => { try { localStorage.setItem("aire-mad", JSON.stringify(state)); } catch (e) {} };
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---- Controles
+  const daysEl = document.getElementById("days"), polsEl = document.getElementById("pols");
+  DAYS.forEach((d, i) => {
+    const b = document.createElement("button");
+    b.id = "day-" + i; b.innerHTML = `${d.d} ${d.n}<small>${d.w}</small>`;
+    b.onclick = () => { state.day = i; render(); };
+    daysEl.appendChild(b);
+  });
+  Object.entries(POLS).forEach(([k, p]) => {
+    const b = document.createElement("button");
+    b.id = "pol-" + k; b.innerHTML = `${p.label}<small>${p.full}</small>`;
+    b.onclick = () => { state.pol = k; render(); };
+    polsEl.appendChild(b);
+  });
+  document.getElementById("legend").innerHTML = CATS.slice(0, 5)
+    .map((c, i) => `<span><i class="dot" style="background:var(--ica-${i + 1})"></i>${c}</span>`).join("");
+
+  // ---- Mapa (se dibuja una vez, se recolorea)
+  const map = document.getElementById("map");
+  const mapPaths = {};
+  STREETS.forEach((s) => {
+    const g = el("g", {}, map);
+    const vis = el("path", { d: s.path, class: "street" }, g);
+    const hit = el("path", { d: s.path, class: "street-hit" }, g);
+    const t = el("title", {}, hit);
+    hit.addEventListener("click", () => { state.street = s.id; render(); });
+    mapPaths[s.id] = { vis, t, g };
+  });
+  PLACES.forEach((p) => { el("text", { x: p.x, y: p.y, class: "place" }, map).textContent = p.t; });
+  STREETS.forEach((s) => { const t = el("text", { x: s.lx, y: s.ly, class: "street-label" }, map); t.textContent = s.name.replace("Paseo de la ", "").replace("Calle de la ", "").replace("Calle de ", "").replace(" (Calle 30)", ""); });
+
+  function render() {
+    save();
+    const pol = state.pol, P = POLS[pol];
+    [...daysEl.children].forEach((b, i) => b.setAttribute("aria-pressed", i === state.day));
+    Object.keys(POLS).forEach((k) => document.getElementById("pol-" + k).setAttribute("aria-pressed", k === pol));
+
+    const rows = STREETS.map((s) => {
+      const hs = hours(pol, s, state.day), pk = peak(hs);
+      return { s, hs, pk, mean: hs.reduce((a, b) => a + b, 0) / 24, cat: catIdx(pol, pk.v) };
+    }).sort((a, b) => b.pk.v - a.pk.v);
+    const sel = rows.find((r) => r.s.id === state.street) || rows[0];
+    const day = DAYS[state.day];
+
+    // KPIs
+    const cityMean = rows.reduce((a, r) => a + r.mean, 0) / rows.length;
+    const worst = rows[0], best = rows[rows.length - 1];
+    const chip = (i) => `<span class="chip"><i class="dot" style="background:${catColor(i)}"></i>${CATS[i]}</span>`;
+    const hh = (h) => String(h).padStart(2, "0") + ":00";
+    document.getElementById("kpis").innerHTML = `
+      <div class="kpi"><span class="eyebrow">Media en la ciudad · ${day.d} ${day.n}</span>
+        <span class="val num">${Math.round(cityMean)}<span class="unit">µg/m³ ${P.label}</span></span>${chip(catIdx(pol, cityMean))}</div>
+      <div class="kpi"><span class="eyebrow">Calle con peor previsión</span>
+        <span class="val">${worst.s.name}</span>
+        <span class="hint num">${Math.round(worst.pk.v)} µg/m³ a las ${hh(worst.pk.i)}</span>${chip(worst.cat)}</div>
+      <div class="kpi"><span class="eyebrow">Calle con mejor previsión</span>
+        <span class="val">${best.s.name}</span>
+        <span class="hint num">Pico de ${Math.round(best.pk.v)} µg/m³</span>${chip(best.cat)}</div>`;
+
+    // Mapa
+    rows.forEach((r) => {
+      const m = mapPaths[r.s.id], on = r.s.id === sel.s.id;
+      m.vis.setAttribute("stroke", catColor(r.cat));
+      m.vis.setAttribute("stroke-width", on ? 11 : 7);
+      m.vis.setAttribute("filter", "");
+      m.vis.style.stroke = catColor(r.cat);
+      m.vis.style.outline = "";
+      m.vis.setAttribute("stroke-opacity", on ? 1 : 0.85);
+      m.t.textContent = `${r.s.name}: pico ${Math.round(r.pk.v)} µg/m³ (${CATS[r.cat]})`;
+      if (on) m.g.parentNode.appendChild(m.g);
+    });
+    // Marca de selección: contorno debajo de la calle elegida
+    map.querySelectorAll(".sel-ring").forEach((n) => n.remove());
+    const g = mapPaths[sel.s.id].g;
+    const ring = el("path", { d: sel.s.path, class: "street sel-ring", stroke: css("--fg"), "stroke-width": 15 });
+    g.insertBefore(ring, g.firstChild);
+    map.querySelectorAll("text").forEach((t) => map.appendChild(t));
+
+    // Ranking
+    const max = Math.max(P.cuts[2], ...rows.map((r) => r.pk.v)) * 1.05;
+    document.getElementById("rankHint").textContent = `Peor hora del ${day.d} ${day.n} · ${P.label} µg/m³`;
+    const rank = document.getElementById("rank");
+    rank.innerHTML = "";
+    rows.forEach((r) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.id = "rank-" + r.s.id;
+      b.setAttribute("aria-current", r.s.id === sel.s.id);
+      b.innerHTML = `<span class="name" title="${r.s.name}">${r.s.name}</span>
+        <span class="bar"><i style="width:${(r.pk.v / max) * 100}%;background:${catColor(r.cat)}"></i></span>
+        <span class="v num">${Math.round(r.pk.v)}</span>`;
+      b.onclick = () => { state.street = r.s.id; render(); };
+      li.appendChild(b); rank.appendChild(li);
+    });
+
+    drawDetail(sel.s, day);
+    drawHourly(sel, pol, day);
+    drawHeat(rows, pol, day, sel.s.id);
+    drawWeekly(sel.s, pol);
+  }
+
+  const ADVICE = [
+    "Aire limpio. Buen día para caminar, ir en bici o hacer deporte al aire libre.",
+    "Calidad aceptable. Las personas muy sensibles pueden notar molestias en las horas punta.",
+    "Personas con asma o problemas cardíacos: mejor reducir el ejercicio intenso en esta calle.",
+    "Evita el ejercicio al aire libre en las horas punta. Grupos sensibles: mejor no salir.",
+    "Episodio de contaminación: posibles restricciones de tráfico. Limita el tiempo en la calle.",
+    "Nivel de alerta. Evita estar al aire libre."
+  ];
+
+  function drawDetail(s, day) {
+    const di = state.day;
+    const per = Object.keys(POLS).map((k) => { const hs = hours(k, s, di), pk = peak(hs); return { k, pk, cat: catIdx(k, pk.v) }; });
+    const worst = per.reduce((a, b) => (b.cat > a.cat ? b : a));
+    // Mejor ventana de 3 horas entre 7 y 22 h (suma de categorías normalizada)
+    let best = { h: 7, sc: Infinity };
+    for (let h = 7; h <= 20; h++) {
+      let sc = 0;
+      for (let j = 0; j < 3; j++) per.forEach((p) => { sc += value(p.k, s, di, h + j) / POLS[p.k].cuts[1]; });
+      if (sc < best.sc) best = { h, sc };
+    }
+    const no2 = hours("no2", s, di);
+    const hoursBad = no2.filter((v) => v >= POLS.no2.cuts[1]).length;
+    const mean = no2.reduce((a, b) => a + b, 0) / 24;
+    const prev = di > 0 ? peak(hours("no2", s, di - 1)).v : null;
+    const delta = prev ? Math.round(((per[0].pk.v - prev) / prev) * 100) : null;
+    const hh = (h) => String(h).padStart(2, "0") + ":00";
+    document.getElementById("detail").innerHTML = `
+      <div class="panel-head"><h2>${s.name}</h2><span class="hint">${day.d} ${day.n} dic · ${day.w}</span></div>
+      <div class="overall">
+        <span class="sw" style="background:${catColor(worst.cat)}"></span>
+        <div><div class="eyebrow">Calidad del aire prevista</div>
+          <div style="font-family:var(--font-display);font-weight:800;font-size:1.25rem">${CATS[worst.cat]}</div>
+          <div class="hint">La marca ${POLS[worst.k].label} a las ${hh(worst.pk.i)}</div></div>
+      </div>
+      <p class="advice">${ADVICE[worst.cat]}</p>
+      <div class="pol-rows">${per.map((p) => `
+        <div class="pol-row"><b>${POLS[p.k].label}</b>
+          <span class="chip"><i class="dot" style="background:${catColor(p.cat)}"></i>${CATS[p.cat]}</span>
+          <span class="num">${Math.round(p.pk.v)} µg/m³</span></div>`).join("")}</div>
+      <div class="facts">
+        <div class="fact"><span class="eyebrow">Mejor hora para salir</span><strong>${hh(best.h)}–${hh(best.h + 3)}</strong></div>
+        <div class="fact"><span class="eyebrow">Media diaria NO₂</span><strong>${Math.round(mean)} µg/m³</strong></div>
+        <div class="fact"><span class="eyebrow">Horas en «Regular» o peor</span><strong>${hoursBad} de 24</strong></div>
+        <div class="fact"><span class="eyebrow">Pico NO₂ vs. día anterior</span><strong>${delta === null ? "—" : (delta > 0 ? "+" : "") + delta + " %"}</strong></div>
+      </div>`;
+  }
+
+  function drawHeat(rows, pol, day, selId) {
+    const svg = document.getElementById("heat"); svg.innerHTML = "";
+    document.getElementById("heatTitle").textContent = `Calles por hora · ${POLS[pol].label} · ${day.d} ${day.n}`;
+    const L = 150, T = 6, cw = (640 - L - 6) / 24, ch = 26;
+    rows.forEach((r, ri) => {
+      const g = el("g", { class: "heat-row" }, svg);
+      g.addEventListener("click", () => { state.street = r.s.id; render(); });
+      const name = el("text", { x: L - 8, y: T + ri * ch + ch / 2 + 4, "text-anchor": "end", class: "heat-name" }, g);
+      name.textContent = r.s.name.replace("Paseo de la ", "P. ").replace("Calle de la ", "C. ").replace("Calle de ", "C. ");
+      if (r.s.id === selId) name.setAttribute("font-weight", "700");
+      r.hs.forEach((v, h) => {
+        const ci = catIdx(pol, v);
+        const c = el("rect", { x: L + h * cw + 1, y: T + ri * ch + 1, width: cw - 2, height: ch - 2, rx: 3, fill: catColor(ci) }, g);
+        el("title", {}, c).textContent = `${r.s.name} · ${String(h).padStart(2, "0")}:00 · ${Math.round(v)} µg/m³ (${CATS[ci]})`;
+      });
+      if (r.s.id === selId) el("rect", { x: L - 1, y: T + ri * ch, width: cw * 24 + 2, height: ch, rx: 4, fill: "none", stroke: css("--fg"), "stroke-width": 2 }, svg);
+    });
+    const ax = el("g", { class: "axis" }, svg);
+    [0, 3, 6, 9, 12, 15, 18, 21].forEach((h) => { el("text", { x: L + h * cw + cw / 2, y: T + rows.length * ch + 14, "text-anchor": "middle" }, ax).textContent = String(h).padStart(2, "0") + "h"; });
+  }
+
+  function niceMax(v) { const steps = [20, 40, 60, 80, 100, 120, 160, 200, 240, 280, 320, 400]; return steps.find((s) => s >= v) || Math.ceil(v / 100) * 100; }
+
+  function drawHourly(r, pol, day) {
+    const svg = document.getElementById("hourly"); svg.innerHTML = "";
+    document.getElementById("hourTitle").textContent = `${r.s.name} · ${day.d} ${day.n}`;
+    const W = 620, H = 260, L = 40, R = 14, T = 14, B = 28, P = POLS[pol];
+    const ymax = niceMax(Math.max(...r.hs, P.cuts[1]) * 1.1);
+    const x = (h) => L + (h / 23) * (W - L - R), y = (v) => T + (1 - v / ymax) * (H - T - B);
+    const ax = el("g", { class: "axis" }, svg);
+    for (let k = 0; k <= 4; k++) {
+      const v = (ymax / 4) * k;
+      el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "gridl" }, ax);
+      el("text", { x: L - 6, y: y(v) + 3, "text-anchor": "end" }, ax).textContent = Math.round(v);
+    }
+    [0, 3, 6, 9, 12, 15, 18, 21, 23].forEach((h) => { el("text", { x: x(h), y: H - 8, "text-anchor": "middle" }, ax).textContent = String(h).padStart(2, "0") + "h"; });
+    // Líneas de umbral ICA visibles en el rango
+    P.cuts.forEach((c, i) => {
+      if (c >= ymax) return;
+      const col = catColor(i + 1);
+      el("line", { x1: L, x2: W - R, y1: y(c), y2: y(c), class: "thr", stroke: col }, svg);
+      const t = el("text", { x: W - R - 2, y: y(c) - 4, "text-anchor": "end", class: "thr-label", fill: css("--muted") }, svg);
+      t.textContent = `${CATS[i + 1]} desde ${c}`;
+    });
+    const pts = r.hs.map((v, h) => `${x(h)},${y(v)}`);
+    const acc = css("--accent");
+    const grad = el("linearGradient", { id: "fillg", x1: 0, x2: 0, y1: 0, y2: 1 }, el("defs", {}, svg));
+    el("stop", { offset: "0", "stop-color": acc, "stop-opacity": 0.28 }, grad);
+    el("stop", { offset: "1", "stop-color": acc, "stop-opacity": 0 }, grad);
+    el("path", { d: `M${x(0)},${y(0)} L${pts.join(" L")} L${x(23)},${y(0)} Z`, fill: "url(#fillg)" }, svg);
+    el("polyline", { points: pts.join(" "), fill: "none", stroke: acc, "stroke-width": 2.5, "stroke-linejoin": "round" }, svg);
+    r.hs.forEach((v, h) => {
+      const c = el("circle", { cx: x(h), cy: y(v), r: h === r.pk.i ? 5 : 2.5, fill: catColor(catIdx(pol, v)), stroke: css("--panel"), "stroke-width": 1.5 }, svg);
+      el("title", {}, c).textContent = `${String(h).padStart(2, "0")}:00 · ${Math.round(v)} µg/m³ (${CATS[catIdx(pol, v)]})`;
+    });
+    const px = x(r.pk.i), py = y(r.pk.v);
+    const lbl = el("text", { x: Math.min(Math.max(px, L + 40), W - R - 40), y: py - 10, "text-anchor": "middle", class: "thr-label", fill: css("--fg") }, svg);
+    lbl.textContent = `Pico ${Math.round(r.pk.v)} a las ${String(r.pk.i).padStart(2, "0")}:00`;
+  }
+
+  function drawWeekly(s, pol) {
+    const svg = document.getElementById("weekly"); svg.innerHTML = "";
+    document.getElementById("weekTitle").textContent = `${s.name} · semana`;
+    const W = 420, H = 260, L = 36, R = 8, T = 14, B = 40, P = POLS[pol];
+    const vals = DAYS.map((_, i) => peak(hours(pol, s, i)).v);
+    const ymax = niceMax(Math.max(...vals, P.cuts[1]) * 1.1);
+    const y = (v) => T + (1 - v / ymax) * (H - T - B);
+    const bw = (W - L - R) / DAYS.length;
+    const ax = el("g", { class: "axis" }, svg);
+    for (let k = 0; k <= 4; k++) {
+      const v = (ymax / 4) * k;
+      el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "gridl" }, ax);
+      el("text", { x: L - 6, y: y(v) + 3, "text-anchor": "end" }, ax).textContent = Math.round(v);
+    }
+    vals.forEach((v, i) => {
+      const cx = L + bw * i + bw / 2, on = i === state.day, ci = catIdx(pol, v);
+      const rect = el("rect", { x: cx - bw * 0.32, y: y(v), width: bw * 0.64, height: y(0) - y(v), rx: 4, fill: catColor(ci),
+        stroke: on ? css("--fg") : "none", "stroke-width": on ? 2 : 0, style: "cursor:pointer" }, svg);
+      el("title", {}, rect).textContent = `${DAYS[i].d} ${DAYS[i].n}: pico ${Math.round(v)} µg/m³ (${CATS[ci]})`;
+      rect.addEventListener("click", () => { state.day = i; render(); });
+      el("text", { x: cx, y: y(v) - 5, "text-anchor": "middle", class: "thr-label", fill: css("--fg") }, svg).textContent = Math.round(v);
+      const t1 = el("text", { x: cx, y: H - 22, "text-anchor": "middle" }, ax); t1.textContent = DAYS[i].d;
+      if (on) t1.setAttribute("style", "fill:var(--fg);font-weight:600");
+      el("text", { x: cx, y: H - 9, "text-anchor": "middle" }, ax).textContent = DAYS[i].n;
+    });
+  }
+
+  render();
+  // Recolorear si cambia el tema
+  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render); } catch (e) {}
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+})();
+</script>
