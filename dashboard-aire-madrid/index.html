@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Aire Madrid Pronóstico</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -376,10 +377,13 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
   function buildMapBase() {
     const svg = $("map"); svg.innerHTML = ""; mapEls = { streets: {}, stations: {} };
     const pts = [];
+    // Encuadre: solo las calles, con un margen; las estaciones lejanas quedan fuera del mapa
     D.calles.forEach((c) => c.coords.forEach((p) => pts.push(p)));
-    D.estaciones.forEach((s) => pts.push([s.lat, s.lon]));
     let la0 = Math.min(...pts.map((p) => p[0])), la1 = Math.max(...pts.map((p) => p[0]));
     let lo0 = Math.min(...pts.map((p) => p[1])), lo1 = Math.max(...pts.map((p) => p[1]));
+    const mla = (la1 - la0) * 0.06, mlo = (lo1 - lo0) * 0.06;
+    la0 -= mla; la1 += mla; lo0 -= mlo; lo1 += mlo;
+    const inView = (s) => s.lat >= la0 && s.lat <= la1 && s.lon >= lo0 && s.lon <= lo1;
     const k = Math.cos(((la0 + la1) / 2) * Math.PI / 180);
     const W = 640, H = 560, pad = 22;
     const sx = (W - 2 * pad) / ((lo1 - lo0) * k), sy = (H - 2 * pad) / (la1 - la0), s = Math.min(sx, sy);
@@ -408,7 +412,7 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
       const lab = el("text", { x: mp[0] + 6, y: mp[1] - 6, class: "street-label" }, gLab); lab.textContent = streetLabel(c.nombre);
       mapEls.streets[c.id] = { vis, t, d, lab };
     });
-    D.estaciones.forEach((s) => {
+    D.estaciones.filter(inView).forEach((s) => {
       const p = proj(s.lat, s.lon);
       const g = el("g", { class: "station" }, gSt);
       const c = el("circle", { cx: p[0], cy: p[1], r: 5, stroke: css("--fg"), "stroke-width": 1.6 }, g);
@@ -485,6 +489,7 @@ footer { color: var(--muted); font-size: 0.75rem; max-width: 80ch; }
     const refCodes = new Set(((sel.c.estaciones_ref || {})[pol] || []).map((e) => e.codigo));
     D.estaciones.forEach((s) => {
       const m = mapEls.stations[s.codigo], o = s.obs && s.obs[pol];
+      if (!m) return;
       const last = o ? [...o].reverse().find((v) => v != null) : null;
       m.c.setAttribute("fill", last != null ? catColor(catIdx(pol, last)) : css("--panel"));
       m.c.setAttribute("r", refCodes.has(s.codigo) ? 7.5 : 5);
