@@ -1,0 +1,40 @@
+name: Actualizar pronóstico de aire de Madrid
+
+on:
+  schedule:
+    # Todos los días a las 05:17 y 13:17 UTC (06:17 y 14:17 en Madrid en invierno)
+    - cron: "17 5,13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-aire
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generar pronóstico
+        run: python3 dashboard-aire-madrid/pipeline/actualizar_datos.py
+
+      - name: Guardar cambios
+        run: |
+          if git diff --quiet -- dashboard-aire-madrid/data; then
+            echo "Sin cambios en los datos."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dashboard-aire-madrid/data
+          git commit -m "Actualiza pronóstico de calidad del aire de Madrid"
+          git push
